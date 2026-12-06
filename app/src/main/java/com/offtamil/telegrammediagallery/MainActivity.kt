@@ -3,6 +3,7 @@ package com.offtamil.telegrammediagallery
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,6 +18,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -26,9 +28,12 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -46,8 +51,8 @@ private data class AppDestination(
 
 private val destinations = listOf(
     AppDestination("Home", Icons.Default.Home, "Your media, in one place", "Browse Telegram media and files stored on this phone."),
-    AppDestination("Telegram", Icons.Default.Send, "Telegram library", "Telegram account connection will be added in a later development step."),
-    AppDestination("Gallery", Icons.Default.Image, "Gallery", "Photos and videos will appear here after their sources are connected."),
+    AppDestination("Telegram", Icons.Default.Send, "Telegram library", "Connect your Telegram account to browse your own media."),
+    AppDestination("Gallery", Icons.Default.Image, "Gallery", "Photos and videos from connected sources will appear here."),
     AppDestination("Local Files", Icons.Default.Folder, "Local files", "Browse folders and files stored on this device."),
     AppDestination("Settings", Icons.Default.Settings, "Settings", "Account, storage, playback and app preferences."),
 )
@@ -71,6 +76,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun TelegramMediaGalleryApp() {
     var selectedIndex by rememberSaveable { mutableIntStateOf(0) }
+    var selectedSection by remember { mutableStateOf<String?>(null) }
     val destination = destinations[selectedIndex]
 
     Scaffold(
@@ -90,6 +96,35 @@ private fun TelegramMediaGalleryApp() {
         DestinationScreen(
             destination = destination,
             modifier = Modifier.padding(innerPadding),
+            onSectionClick = { section ->
+                if (section == "Telegram account") {
+                    selectedIndex = 1
+                } else {
+                    selectedSection = section
+                }
+            },
+        )
+    }
+
+    selectedSection?.let { section ->
+        AlertDialog(
+            onDismissRequest = { selectedSection = null },
+            title = { Text(section) },
+            text = {
+                Text(
+                    when (section) {
+                        "Storage and cache" -> "Storage controls are not connected yet. This screen will show Telegram cache size and clear-cache options after media storage is implemented."
+                        "Video player" -> "The advanced video player is planned for a later milestone. No playback settings are active yet."
+                        "About" -> "Telegram Media Gallery is an independent app project. Telegram account login and media browsing are still under development."
+                        else -> "$section is part of the planned app. Its real data and actions have not been connected yet."
+                    },
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { selectedSection = null }) {
+                    Text("OK")
+                }
+            },
         )
     }
 }
@@ -98,6 +133,7 @@ private fun TelegramMediaGalleryApp() {
 private fun DestinationScreen(
     destination: AppDestination,
     modifier: Modifier = Modifier,
+    onSectionClick: (String) -> Unit,
 ) {
     val sections = when (destination.label) {
         "Home" -> listOf("Telegram media", "Phone storage", "Recently opened", "Favorites")
@@ -132,7 +168,9 @@ private fun DestinationScreen(
         }
         items(sections) { section ->
             Card(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onSectionClick(section) },
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainer,
                 ),
