@@ -4,7 +4,9 @@ A fresh Android app project for browsing a user's own Telegram media and local p
 
 ## Current milestone
 
-Step 2 establishes the native Android project and its Material 3 navigation shell.
+Step 2: Native Android project and Material 3 navigation shell build successfully in GitHub Actions.
+
+Step 3: Added the Telegram authorization state model, TDLib gateway contract, repository boundary, app-private storage directory preparation, and Telegram connection status screen. The native TDLib JNI runtime is not bundled yet, so actual sign-in is not available in this milestone.
 
 ### Planned modules
 
