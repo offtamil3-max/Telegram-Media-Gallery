@@ -5,48 +5,64 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.offtamil.telegrammediagallery.domain.model.TelegramAuthState
 
 @Composable
 fun TelegramConnectionScreen(
-    authorizationState: TelegramAuthState = TelegramAuthState.EngineNotConfigured,
+    authorizationState: TelegramAuthState,
+    onSubmitPhone: (String) -> Unit,
+    onSubmitCode: (String) -> Unit,
+    onSubmitPassword: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val (title, description) = when (authorizationState) {
+    var phone by remember { mutableStateOf("") }
+    var code by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+
+    val title = when (authorizationState) {
+        TelegramAuthState.EngineNotConfigured -> "Telegram setup required"
+        TelegramAuthState.WaitingForTdLibParameters -> "Connecting to Telegram"
+        TelegramAuthState.WaitingForPhoneNumber -> "Enter your phone number"
+        TelegramAuthState.WaitingForEmailAddress -> "Email verification required"
+        TelegramAuthState.WaitingForEmailCode -> "Enter your email code"
+        TelegramAuthState.WaitingForCode -> "Enter Telegram login code"
+        TelegramAuthState.WaitingForRegistration -> "Registration required"
+        is TelegramAuthState.WaitingForPassword -> "Two-step verification"
+        TelegramAuthState.Ready -> "Telegram connected"
+        TelegramAuthState.LoggingOut -> "Signing out"
+        TelegramAuthState.Closing -> "Closing Telegram"
+        TelegramAuthState.Closed -> "Telegram disconnected"
+        is TelegramAuthState.Error -> "Telegram connection error"
+    }
+    val description = when (authorizationState) {
         TelegramAuthState.EngineNotConfigured ->
-            "Telegram connection is being prepared" to
-                "The app architecture for official TDLib sign-in is now in place. The native TDLib engine still needs to be added before phone-number login can begin."
-        TelegramAuthState.WaitingForTdLibParameters ->
-            "Preparing secure Telegram storage" to "Initializing the Telegram client."
-        TelegramAuthState.WaitingForPhoneNumber ->
-            "Phone number required" to "The TDLib engine is ready for the account phone number."
-        TelegramAuthState.WaitingForEmailAddress ->
-            "Email address required" to "Telegram is requesting an email address for this sign-in."
-        TelegramAuthState.WaitingForEmailCode ->
-            "Email verification" to "Enter the verification code sent by Telegram."
-        TelegramAuthState.WaitingForCode ->
-            "Login code required" to "Telegram has requested the sign-in code."
-        TelegramAuthState.WaitingForRegistration ->
-            "Account registration" to "Telegram requires account registration details."
-        is TelegramAuthState.WaitingForPassword ->
-            "Two-step verification" to "Telegram requires the account's 2-step verification password."
-        TelegramAuthState.Ready ->
-            "Telegram connected" to "Your Telegram account is authorized."
-        TelegramAuthState.LoggingOut ->
-            "Signing out" to "Closing the current Telegram session."
-        TelegramAuthState.Closing ->
-            "Closing Telegram" to "The Telegram client is shutting down."
-        TelegramAuthState.Closed ->
-            "Telegram disconnected" to "The Telegram client is closed."
-        is TelegramAuthState.Error ->
-            "Telegram connection error" to authorizationState.message
+            "Add Telegram API credentials to the GitHub Actions repository secrets to enable sign-in. Do not put them in source code."
+        TelegramAuthState.WaitingForTdlibParameters -> "TDLib is initializing its local session."
+        TelegramAuthState.WaitingForPhoneNumber -> "Enter your phone number in international format, including country code."
+        TelegramAuthState.WaitingForEmailAddress -> "Telegram is requesting an email address. Email sign-in needs a later UI update."
+        TelegramAuthState.WaitingForEmailCode -> "Telegram is requesting an email verification code. This flow needs a later UI update."
+        TelegramAuthState.WaitingForCode -> "Enter the code delivered by Telegram. It may arrive inside Telegram on another logged-in device."
+        TelegramAuthState.WaitingForRegistration -> "This account requires registration details. Registration UI is not yet available."
+        is TelegramAuthState.WaitingForPassword -> "Enter your Telegram 2-step verification password."
+        TelegramAuthState.Ready -> "Your Telegram account is authorized. Chat and media browsing will be connected next."
+        TelegramAuthState.LoggingOut -> "Your Telegram session is signing out."
+        TelegramAuthState.Closing -> "The Telegram client is closing."
+        TelegramAuthState.Closed -> "The Telegram client is closed."
+        is TelegramAuthState.Error -> authorizationState.message
     }
 
     Column(
@@ -54,31 +70,62 @@ fun TelegramConnectionScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text("Telegram", style = MaterialTheme.typography.headlineMedium)
-        Text(
-            "Personal account connection",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Text("Personal account connection", style = MaterialTheme.typography.titleMedium)
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            ),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         ) {
             Column(
                 modifier = Modifier.padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(title, style = MaterialTheme.typography.titleLarge)
-                Text(
-                    description,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Text(description, style = MaterialTheme.typography.bodyMedium)
+                when (authorizationState) {
+                    TelegramAuthState.WaitingForPhoneNumber -> {
+                        OutlinedTextField(
+                            value = phone,
+                            onValueChange = { phone = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Phone number") },
+                            placeholder = { Text("+91…") },
+                            singleLine = true,
+                        )
+                        Button(onClick = { onSubmitPhone(phone) }, modifier = Modifier.fillMaxWidth(), enabled = phone.isNotBlank()) {
+                            Text("Send login code")
+                        }
+                    }
+                    TelegramAuthState.WaitingForCode -> {
+                        OutlinedTextField(
+                            value = code,
+                            onValueChange = { code = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Telegram login code") },
+                            singleLine = true,
+                        )
+                        Button(onClick = { onSubmitCode(code) }, modifier = Modifier.fillMaxWidth(), enabled = code.isNotBlank()) {
+                            Text("Verify code")
+                        }
+                    }
+                    is TelegramAuthState.WaitingForPassword -> {
+                        OutlinedTextField(
+                            value = password,
+                            onValueChange = { password = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("2-step verification password") },
+                            visualTransformation = PasswordVisualTransformation(),
+                            singleLine = true,
+                        )
+                        Button(onClick = { onSubmitPassword(password) }, modifier = Modifier.fillMaxWidth(), enabled = password.isNotBlank()) {
+                            Text("Verify password")
+                        }
+                    }
+                    else -> Unit
+                }
             }
         }
         Text(
-            "Sign-in will use Telegram's official TDLib authorization states. Login codes and passwords will be entered only in the app and must never be shared in chat or committed to GitHub.",
+            "Never share your Telegram login code or password. Enter them only in this app.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
