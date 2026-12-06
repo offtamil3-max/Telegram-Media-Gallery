@@ -46,6 +46,7 @@ import com.offtamil.telegrammediagallery.data.telegram.NativeTdLibGateway
 import com.offtamil.telegrammediagallery.data.telegram.TdLibParameters
 import com.offtamil.telegrammediagallery.domain.model.TelegramAuthState
 import com.offtamil.telegrammediagallery.presentation.telegram.TelegramConnectionScreen
+import com.offtamil.telegrammediagallery.presentation.telegram.TelegramChatsScreen
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 
@@ -77,6 +78,7 @@ private fun TelegramMediaGalleryApp() {
     val context = LocalContext.current
     val gateway = remember { NativeTdLibGateway() }
     val tdState by gateway.authorizationState.collectAsState()
+    val telegramChats by gateway.chats.collectAsState()
     val scope = rememberCoroutineScope()
     val credentialsMissing = BuildConfig.TELEGRAM_API_ID <= 0 || BuildConfig.TELEGRAM_API_HASH.isBlank()
     val shownAuthState = if (credentialsMissing) {
@@ -115,7 +117,13 @@ private fun TelegramMediaGalleryApp() {
             }
         }
     }) { innerPadding ->
-        if (destination.label == "Telegram") {
+        if (destination.label == "Telegram" && shownAuthState == TelegramAuthState.Ready) {
+            TelegramChatsScreen(
+                chats = telegramChats,
+                onLoadMore = { scope.launch { gateway.loadMoreChats() } },
+                modifier = Modifier.padding(innerPadding),
+            )
+        } else if (destination.label == "Telegram") {
             TelegramConnectionScreen(
                 authorizationState = shownAuthState,
                 onSubmitPhone = { value -> scope.launch { runCatching { gateway.setPhoneNumber(value) }.onFailure { } } },
