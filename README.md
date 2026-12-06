@@ -1,20 +1,20 @@
 # Telegram Media Gallery
 
-A fresh Android app project for browsing a user's own Telegram media and local phone files.
+A standalone Android app for browsing the signed-in user's Telegram chats and media, alongside local phone files.
 
-## Current milestone
+## Milestones
 
-Step 2: Native Android project and Material 3 navigation shell build successfully in GitHub Actions.
+- Step 2: Native Android project and Material 3 navigation shell; GitHub Actions debug APK build.
+- Step 3: TDLib Android Java/JNI runtime, app-private TDLib directories, Telegram authorization state handling, phone/code/2-step password UI. Telegram API credentials are supplied at build time through repository Actions secrets `TELEGRAM_API_ID` and `TELEGRAM_API_HASH`.
+- Step 4: TDLib main chat-list loading, live chat update handling, chat title/type/unread preview models, search, and load-more UI.
 
-Step 3: Added the Telegram authorization state model, TDLib gateway contract, repository boundary, app-private storage directory preparation, and Telegram connection status screen. The native TDLib JNI runtime is not bundled yet, so actual sign-in is not available in this milestone.
+## Planned modules
 
-### Planned modules
-
-- Telegram account and media access through TDLib
+- Telegram chat and channel media browser
+- Photos, videos, audio, documents and archives grouped by chat
 - Gallery and full-screen image viewer
 - Streaming video and audio playback
 - Local device file browser
-- Document and archive handling
 - Downloads, sharing and permission-aware file actions
 
 ## Technology
@@ -22,12 +22,11 @@ Step 3: Added the Telegram authorization state model, TDLib gateway contract, re
 - Kotlin
 - Jetpack Compose
 - Material 3
-- MVVM / repository-based architecture (to be introduced as feature modules are added)
-- Room, TDLib and Android Media3 are planned for later steps
+- TDLib Java/JNI runtime
+- Coroutines and StateFlow
 
-## Important
+## Security
 
-Telegram login and media access are not implemented in this starter milestone. No API credentials or account secrets belong in the repository.
-
-
-Build note: Telegram API credentials are supplied at build time through the repository Actions secrets `TELEGRAM_API_ID` and `TELEGRAM_API_HASH`; they are not stored in source control.
+- API credentials must remain in GitHub Actions secrets and must never be committed to source control.
+- Login codes and 2-step verification passwords must never be logged or shared.
+- Only media the signed-in account is allowed to access will be displayed. Telegram protected-content restrictions are respected.
