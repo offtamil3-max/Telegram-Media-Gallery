@@ -28,3 +28,6 @@ Step 3: Added the Telegram authorization state model, TDLib gateway contract, re
 ## Important
 
 Telegram login and media access are not implemented in this starter milestone. No API credentials or account secrets belong in the repository.
+
+
+Build note: Telegram API credentials are supplied at build time through the repository Actions secrets `TELEGRAM_API_ID` and `TELEGRAM_API_HASH`; they are not stored in source control.
