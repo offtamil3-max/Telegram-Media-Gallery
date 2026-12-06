@@ -1,21 +1,18 @@
 package com.offtamil.telegrammediagallery.data.telegram
 
 import com.offtamil.telegrammediagallery.domain.model.TelegramAuthState
+import com.offtamil.telegrammediagallery.domain.model.TelegramChat
 import kotlinx.coroutines.flow.StateFlow
 
-/**
- * Boundary around the official TDLib client.
- *
- * Implementations must preserve TDLib's asynchronous request/update ordering.
- * Never log phone numbers, login codes, passwords, api_hash, or database keys.
- */
+/** TDLib boundary. Never log credentials, login codes, or passwords. */
 interface TdLibGateway {
     val authorizationState: StateFlow<TelegramAuthState>
-
+    val chats: StateFlow<List<TelegramChat>>
     suspend fun initialize(parameters: TdLibParameters)
     suspend fun setPhoneNumber(phoneNumber: String)
     suspend fun checkAuthenticationCode(code: String)
     suspend fun checkAuthenticationPassword(password: String)
+    suspend fun loadMoreChats(limit: Int = 100)
     suspend fun close()
 }
 
