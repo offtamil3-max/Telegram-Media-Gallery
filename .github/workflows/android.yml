@@ -25,7 +25,27 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      # Pinned Android TDLib build. Verify the release asset before extracting it.
+      - name: Download and verify TDLib Android runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL="https://github.com/codaki-apps/tdlib-android/releases/download/tdlib-1.8.70-c8828d5/tdlib-android-tdlib-1.8.70-c8828d5.zip"
+          FILE="tdlib-android.zip"
+          curl -fL --retry 3 "$URL" -o "$FILE"
+          echo "2afded561d458183fe71de7a5cca37efda4e8f3e1b246ac6b62020729d20da8b  $FILE" | sha256sum -c -
+          mkdir -p app/src/main/java app/src/main/jniLibs
+          unzip -q "$FILE" -d tdlib-runtime
+          cp -R tdlib-runtime/java/. app/src/main/java/
+          cp -R tdlib-runtime/jniLibs/. app/src/main/jniLibs/
+          test -f app/src/main/java/org/drinkless/tdlib/Client.java
+          test -f app/src/main/java/org/drinkless/tdlib/TdApi.java
+          test -f app/src/main/jniLibs/arm64-v8a/libtdjni.so
+
       - name: Build debug APK
+        env:
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
         run: gradle :app:assembleDebug
 
       - name: Upload debug APK
