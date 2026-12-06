@@ -51,7 +51,7 @@ fun TelegramConnectionScreen(
     val description = when (authorizationState) {
         TelegramAuthState.EngineNotConfigured ->
             "Add Telegram API credentials to the GitHub Actions repository secrets to enable sign-in. Do not put them in source code."
-        TelegramAuthState.WaitingForTdlibParameters -> "TDLib is initializing its local session."
+        TelegramAuthState.WaitingForTdLibParameters -> "TDLib is initializing its local session."
         TelegramAuthState.WaitingForPhoneNumber -> "Enter your phone number in international format, including country code."
         TelegramAuthState.WaitingForEmailAddress -> "Telegram is requesting an email address. Email sign-in needs a later UI update."
         TelegramAuthState.WaitingForEmailCode -> "Telegram is requesting an email verification code. This flow needs a later UI update."
