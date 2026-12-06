@@ -54,8 +54,6 @@ class NativeTdLibGateway : TdLibGateway {
     private fun handleAuthorizationState(state: TdApi.AuthorizationState) {
         when (state) {
             is TdApi.AuthorizationStateWaitTdlibParameters -> configureTdLib()
-            is TdApi.AuthorizationStateWaitEncryptionKey ->
-                send(TdApi.CheckDatabaseEncryptionKey(ByteArray(0)))
             is TdApi.AuthorizationStateWaitPhoneNumber ->
                 mutableAuthorizationState.value = TelegramAuthState.WaitingForPhoneNumber
             is TdApi.AuthorizationStateWaitEmailAddress ->
