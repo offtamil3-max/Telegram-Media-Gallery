@@ -34,6 +34,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import com.offtamil.telegrammediagallery.domain.model.TelegramAuthState
+import com.offtamil.telegrammediagallery.presentation.telegram.TelegramConnectionScreen
 
 private data class AppDestination(
     val label: String,
@@ -103,6 +105,14 @@ private fun DestinationScreen(
         "Gallery" -> listOf("All photos", "All videos", "Albums")
         "Local Files" -> listOf("Images", "Videos", "Audio", "Documents", "Archives", "Downloads")
         else -> listOf("Telegram account", "Storage and cache", "Video player", "About")
+    }
+
+    if (destination.label == "Telegram") {
+        TelegramConnectionScreen(
+            authorizationState = TelegramAuthState.EngineNotConfigured,
+            modifier = modifier,
+        )
+        return
     }
 
     LazyColumn(
