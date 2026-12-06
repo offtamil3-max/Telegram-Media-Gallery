@@ -30,6 +30,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -38,16 +40,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.offtamil.telegrammediagallery.data.telegram.NativeTdLibGateway
+import com.offtamil.telegrammediagallery.data.telegram.TdLibParameters
 import com.offtamil.telegrammediagallery.domain.model.TelegramAuthState
 import com.offtamil.telegrammediagallery.presentation.telegram.TelegramConnectionScreen
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 
-private data class AppDestination(
-    val label: String,
-    val icon: ImageVector,
-    val title: String,
-    val description: String,
-)
+private data class AppDestination(val label: String, val icon: ImageVector, val title: String, val description: String)
 
 private val destinations = listOf(
     AppDestination("Home", Icons.Default.Home, "Your media, in one place", "Browse Telegram media and files stored on this phone."),
@@ -62,10 +64,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background,
-                ) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     TelegramMediaGalleryApp()
                 }
             }
@@ -75,111 +74,102 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun TelegramMediaGalleryApp() {
+    val context = LocalContext.current
+    val gateway = remember { NativeTdLibGateway() }
+    val tdState by gateway.authorizationState.collectAsState()
+    val scope = rememberCoroutineScope()
+    val credentialsMissing = BuildConfig.TELEGRAM_API_ID <= 0 || BuildConfig.TELEGRAM_API_HASH.isBlank()
+    val shownAuthState = if (credentialsMissing) {
+        TelegramAuthState.Error("Telegram API ID / API Hash are not configured in GitHub Actions secrets.")
+    } else tdState
+
+    LaunchedEffect(credentialsMissing) {
+        if (!credentialsMissing) {
+            gateway.initialize(
+                TdLibParameters(
+                    apiId = BuildConfig.TELEGRAM_API_ID,
+                    apiHash = BuildConfig.TELEGRAM_API_HASH,
+                    databaseDirectory = context.getDir("tdlib", android.content.Context.MODE_PRIVATE).absolutePath,
+                    filesDirectory = context.getDir("tdlib_files", android.content.Context.MODE_PRIVATE).absolutePath,
+                    systemLanguageCode = java.util.Locale.getDefault().toLanguageTag(),
+                    deviceModel = android.os.Build.MODEL ?: "Android",
+                    applicationVersion = BuildConfig.VERSION_NAME,
+                ),
+            )
+        }
+    }
+
     var selectedIndex by rememberSaveable { mutableIntStateOf(0) }
     var selectedSection by remember { mutableStateOf<String?>(null) }
     val destination = destinations[selectedIndex]
 
-    Scaffold(
-        bottomBar = {
-            NavigationBar {
-                destinations.forEachIndexed { index, item ->
-                    NavigationBarItem(
-                        selected = selectedIndex == index,
-                        onClick = { selectedIndex = index },
-                        icon = { Icon(item.icon, contentDescription = item.label) },
-                        label = { Text(item.label) },
-                    )
-                }
+    Scaffold(bottomBar = {
+        NavigationBar {
+            destinations.forEachIndexed { index, item ->
+                NavigationBarItem(
+                    selected = selectedIndex == index,
+                    onClick = { selectedIndex = index },
+                    icon = { Icon(item.icon, contentDescription = item.label) },
+                    label = { Text(item.label) },
+                )
             }
-        },
-    ) { innerPadding ->
-        DestinationScreen(
-            destination = destination,
-            modifier = Modifier.padding(innerPadding),
-            onSectionClick = { section ->
-                if (section == "Telegram account") {
-                    selectedIndex = 1
-                } else {
-                    selectedSection = section
-                }
-            },
-        )
+        }
+    }) { innerPadding ->
+        if (destination.label == "Telegram") {
+            TelegramConnectionScreen(
+                authorizationState = shownAuthState,
+                onSubmitPhone = { value -> scope.launch { runCatching { gateway.setPhoneNumber(value) }.onFailure { } } },
+                onSubmitCode = { value -> scope.launch { runCatching { gateway.checkAuthenticationCode(value) }.onFailure { } } },
+                onSubmitPassword = { value -> scope.launch { runCatching { gateway.checkAuthenticationPassword(value) }.onFailure { } } },
+                modifier = Modifier.padding(innerPadding),
+            )
+        } else {
+            DestinationScreen(
+                destination = destination,
+                modifier = Modifier.padding(innerPadding),
+                onSectionClick = { section ->
+                    if (section == "Telegram account") selectedIndex = 1 else selectedSection = section
+                },
+            )
+        }
     }
 
     selectedSection?.let { section ->
         AlertDialog(
             onDismissRequest = { selectedSection = null },
             title = { Text(section) },
-            text = {
-                Text(
-                    when (section) {
-                        "Storage and cache" -> "Storage controls are not connected yet. This screen will show Telegram cache size and clear-cache options after media storage is implemented."
-                        "Video player" -> "The advanced video player is planned for a later milestone. No playback settings are active yet."
-                        "About" -> "Telegram Media Gallery is an independent app project. Telegram account login and media browsing are still under development."
-                        else -> "$section is part of the planned app. Its real data and actions have not been connected yet."
-                    },
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { selectedSection = null }) {
-                    Text("OK")
-                }
-            },
+            text = { Text(when (section) {
+                "Storage and cache" -> "Storage controls will be connected after media storage is implemented."
+                "Video player" -> "The advanced video player is planned for a later milestone."
+                "About" -> "Telegram Media Gallery is an independent app project."
+                else -> "$section is not connected yet."
+            }) },
+            confirmButton = { TextButton(onClick = { selectedSection = null }) { Text("OK") } },
         )
     }
 }
 
 @Composable
-private fun DestinationScreen(
-    destination: AppDestination,
-    modifier: Modifier = Modifier,
-    onSectionClick: (String) -> Unit,
-) {
+private fun DestinationScreen(destination: AppDestination, modifier: Modifier = Modifier, onSectionClick: (String) -> Unit) {
     val sections = when (destination.label) {
         "Home" -> listOf("Telegram media", "Phone storage", "Recently opened", "Favorites")
-        "Telegram" -> listOf("Private chats", "Groups", "Channels", "Saved Messages")
         "Gallery" -> listOf("All photos", "All videos", "Albums")
         "Local Files" -> listOf("Images", "Videos", "Audio", "Documents", "Archives", "Downloads")
         else -> listOf("Telegram account", "Storage and cache", "Video player", "About")
     }
-
-    if (destination.label == "Telegram") {
-        TelegramConnectionScreen(
-            authorizationState = TelegramAuthState.EngineNotConfigured,
-            modifier = modifier,
-        )
-        return
-    }
-
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    LazyColumn(modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(destination.title, style = MaterialTheme.typography.headlineMedium)
-                Text(
-                    destination.description,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Text(destination.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         items(sections) { section ->
             Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onSectionClick(section) },
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                ),
+                modifier = Modifier.fillMaxWidth().clickable { onSectionClick(section) },
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
             ) {
-                Text(
-                    text = section,
-                    modifier = Modifier.padding(20.dp),
-                    style = MaterialTheme.typography.titleMedium,
-                )
+                Text(section, modifier = Modifier.padding(20.dp), style = MaterialTheme.typography.titleMedium)
             }
         }
     }
