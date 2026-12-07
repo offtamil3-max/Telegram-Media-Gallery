@@ -58,10 +58,10 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
-import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import com.offtamil.telegrammediagallery.data.telegram.NativeTdLibGateway
-import com.offtamil.telegrammediagallery.data.telegram.TdLibVideoDataSource
+import com.offtamil.telegrammediagallery.data.telegram.LocalTelegramStreamingServer
 import coil.compose.AsyncImage
 import com.offtamil.telegrammediagallery.domain.model.TelegramMessage
 import java.io.File
@@ -260,6 +260,8 @@ private fun FullscreenTelegramMediaViewer(
             ) { page ->
                 val message = items[page]
                 when {
+                    message.mediaType == "Video" || message.mediaType == "VideoNote" ->
+                        FullscreenTelegramVideo(message, gateway, isActive = page == pagerState.currentPage)
                     message.localPath == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(color = Color.White)
                         Text(
@@ -270,7 +272,9 @@ private fun FullscreenTelegramMediaViewer(
                     }
                     message.mediaType == "Photo" || message.mediaType == "Animation" ->
                         ZoomableTelegramImage(message)
-                    else -> FullscreenTelegramVideo(message, gateway, isActive = page == pagerState.currentPage)
+                    else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("Preview is not available for this media type", color = Color.White)
+                    }
                 }
             }
             TextButton(
@@ -319,27 +323,71 @@ private fun ZoomableTelegramImage(message: TelegramMessage) {
 }
 @Composable
 private fun FullscreenTelegramVideo(message: TelegramMessage, gateway: NativeTdLibGateway, isActive: Boolean) {
+    val fileId = message.fileId
+    val server = remember(message.id, fileId) {
+        if (fileId == null || fileId <= 0) null
+        else runCatching {
+            LocalTelegramStreamingServer(
+                gateway = gateway,
+                fileId = fileId,
+                fileSizeBytes = message.fileSizeBytes,
+                mimeType = message.mimeType,
+            ).also { it.start() }
+        }.getOrNull()
+    }
+
+    if (server == null) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text("Unable to start local Telegram video stream", color = Color.White)
+        }
+    } else {
+        LocalHttpTelegramVideoPlayer(message, gateway, server, isActive)
+    }
+}
+
+@Composable
+private fun LocalHttpTelegramVideoPlayer(
+    message: TelegramMessage,
+    gateway: NativeTdLibGateway,
+    server: LocalTelegramStreamingServer,
+    isActive: Boolean,
+) {
     val context = LocalContext.current
-    val player = remember(message.id) {
+    val player = remember(message.id, server.url) {
         ExoPlayer.Builder(context).build().apply {
             val mediaItem = MediaItem.Builder()
-                .setUri(Uri.parse("tdlib://" + message.fileId))
-                .setMimeType(message.mimeType)
+                .setUri(Uri.parse(server.url))
+                .setMimeType(message.mimeType?.takeIf { it.isNotBlank() } ?: "video/mp4")
                 .build()
-            val factory = DataSource.Factory {
-                TdLibVideoDataSource(gateway, message.fileId ?: 0, message.fileSizeBytes)
-            }
-            setMediaSource(ProgressiveMediaSource.Factory(factory).createMediaSource(mediaItem))
-            prepare()
+            val httpFactory = DefaultHttpDataSource.Factory()
+                .setConnectTimeoutMs(15_000)
+                .setReadTimeoutMs(30_000)
+                .setAllowCrossProtocolRedirects(false)
+            setMediaSource(ProgressiveMediaSource.Factory(httpFactory).createMediaSource(mediaItem))
             playWhenReady = false
+            prepare()
         }
     }
+
     LaunchedEffect(player, isActive) {
         if (isActive) player.play() else player.pause()
     }
-    DisposableEffect(player) { onDispose { player.release(); message.fileId?.let(gateway::deleteTemporaryMedia) } }
+
+    DisposableEffect(player, server) {
+        onDispose {
+            player.release()
+            server.close()
+            message.fileId?.let(gateway::deleteTemporaryMedia)
+        }
+    }
+
     AndroidView(
-        factory = { viewContext -> PlayerView(viewContext).apply { this.player = player; useController = true } },
+        factory = { viewContext ->
+            PlayerView(viewContext).apply {
+                this.player = player
+                useController = true
+            }
+        },
         update = { it.player = player },
         modifier = Modifier.fillMaxSize(),
     )
