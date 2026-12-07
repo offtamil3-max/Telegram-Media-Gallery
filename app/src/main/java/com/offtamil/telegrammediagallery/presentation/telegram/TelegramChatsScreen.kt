@@ -3,6 +3,7 @@ package com.offtamil.telegrammediagallery.presentation.telegram
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -27,6 +28,7 @@ import com.offtamil.telegrammediagallery.domain.model.TelegramChat
 fun TelegramChatsScreen(
     chats: List<TelegramChat>,
     onLoadMore: () -> Unit,
+    onChatClick: (TelegramChat) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var query by remember { mutableStateOf("") }
@@ -68,7 +70,7 @@ fun TelegramChatsScreen(
         } else {
             items(filtered, key = { it.id }) { chat ->
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().clickable { onChatClick(chat) },
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
                 ) {
                     Column(
