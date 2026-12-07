@@ -3,6 +3,7 @@ package com.offtamil.telegrammediagallery.data.telegram
 import android.os.Build
 import com.offtamil.telegrammediagallery.domain.model.TelegramAuthState
 import com.offtamil.telegrammediagallery.domain.model.TelegramChat
+import com.offtamil.telegrammediagallery.domain.model.TelegramMessage
 import org.drinkless.tdlib.Client
 import org.drinkless.tdlib.TdApi
 import java.util.Locale
@@ -22,6 +23,11 @@ class NativeTdLibGateway : TdLibGateway {
 
     private val mutableChats = MutableStateFlow<List<TelegramChat>>(emptyList())
     override val chats: StateFlow<List<TelegramChat>> = mutableChats
+    private val mutableChatMessages = MutableStateFlow<List<TelegramMessage>>(emptyList())
+    override val chatMessages: StateFlow<List<TelegramMessage>> = mutableChatMessages
+    private val mutableActiveChatId = MutableStateFlow<Long?>(null)
+    override val activeChatId: StateFlow<Long?> = mutableActiveChatId
+    @Volatile private var oldestLoadedMessageId: Long = 0L
     private val chatCache = java.util.concurrent.ConcurrentHashMap<Long, TdApi.Chat>()
     @Volatile private var initialChatLoadRequested = false
 
@@ -41,6 +47,7 @@ class NativeTdLibGateway : TdLibGateway {
                     when (update) {
                         is TdApi.UpdateAuthorizationState -> handleAuthorizationState(update.authorizationState)
                         is TdApi.UpdateNewChat -> upsertChat(update.chat)
+                        is TdApi.UpdateNewMessage -> appendMessage(update.message)
                         is TdApi.UpdateChatTitle -> updateChat(update.chatId) { it.title = update.title }
                         is TdApi.UpdateChatLastMessage -> {
                             updateChat(update.chatId) { it.lastMessage = update.lastMessage }
@@ -122,6 +129,66 @@ class NativeTdLibGateway : TdLibGateway {
     }
 
 
+
+    override suspend fun openChat(chatId: Long, limit: Int) {
+        mutableActiveChatId.value = chatId
+        mutableChatMessages.value = emptyList()
+        oldestLoadedMessageId = 0L
+        requestChatHistory(chatId, 0L, limit)
+    }
+
+    override suspend fun loadMoreMessages(limit: Int) {
+        val chatId = mutableActiveChatId.value ?: return
+        if (oldestLoadedMessageId == 0L) return
+        requestChatHistory(chatId, oldestLoadedMessageId, limit)
+    }
+
+    private fun requestChatHistory(chatId: Long, fromMessageId: Long, limit: Int) {
+        send(TdApi.GetChatHistory(chatId, fromMessageId, 0, limit.coerceIn(1, 100), false)) { result ->
+            if (result is TdApi.Messages) {
+                val mapped = result.messages.map { message -> toTelegramMessage(message) }
+                if (mapped.isNotEmpty()) {
+                    val existing = mutableChatMessages.value.associateBy { it.id }
+                    val combined = (existing.values + mapped).distinctBy { it.id }
+                        .sortedByDescending { it.dateUnix }
+                    mutableChatMessages.value = combined
+                    oldestLoadedMessageId = combined.minOfOrNull { it.id } ?: 0L
+                }
+            }
+        }
+    }
+
+    private fun appendMessage(message: TdApi.Message) {
+        if (message.chatId != mutableActiveChatId.value) return
+        val mapped = toTelegramMessage(message)
+        mutableChatMessages.value = (listOf(mapped) + mutableChatMessages.value)
+            .distinctBy { it.id }
+            .sortedByDescending { it.dateUnix }
+    }
+
+    private fun toTelegramMessage(message: TdApi.Message): TelegramMessage {
+        val content = message.content
+        val type = content.javaClass.simpleName.removePrefix("Message").ifBlank { "Message" }
+        val preview = when (content) {
+            is TdApi.MessageText -> content.text.text
+            is TdApi.MessagePhoto -> "Photo"
+            is TdApi.MessageVideo -> "Video"
+            is TdApi.MessageDocument -> "Document"
+            is TdApi.MessageAudio -> "Audio"
+            is TdApi.MessageAnimation -> "Animation"
+            is TdApi.MessageVoiceNote -> "Voice message"
+            is TdApi.MessageVideoNote -> "Video message"
+            else -> type
+        }
+        return TelegramMessage(
+            id = message.id,
+            chatId = message.chatId,
+            dateUnix = message.date,
+            mediaType = type,
+            preview = preview,
+        )
+    }
+
     override suspend fun loadMoreChats(limit: Int) {
         if (mutableAuthorizationState.value != TelegramAuthState.Ready) return
         send(TdApi.LoadChats(TdApi.ChatListMain(), limit.coerceIn(1, 100)))
@@ -197,7 +264,7 @@ class NativeTdLibGateway : TdLibGateway {
         client = null
     }
 
-    private fun send(function: TdApi.Function<*>) {
+    private fun send(function: TdApi.Function<*>, onResult: ((TdApi.Object) -> Unit)? = null) {
         val activeClient = client
         if (activeClient == null) {
             mutableAuthorizationState.value =
@@ -205,6 +272,7 @@ class NativeTdLibGateway : TdLibGateway {
             return
         }
         activeClient.send(function) { result ->
+            onResult?.invoke(result)
             if (result is TdApi.Error) {
                 mutableAuthorizationState.value =
                     TelegramAuthState.Error(result.message)
