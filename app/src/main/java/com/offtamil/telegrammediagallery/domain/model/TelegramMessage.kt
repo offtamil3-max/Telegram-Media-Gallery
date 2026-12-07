@@ -6,4 +6,8 @@ data class TelegramMessage(
     val dateUnix: Int,
     val mediaType: String,
     val preview: String,
+    val fileId: Int? = null,
+    val fileName: String? = null,
+    val mimeType: String? = null,
+    val localPath: String? = null,
 )
