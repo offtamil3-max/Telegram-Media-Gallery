@@ -110,7 +110,7 @@ fun TelegramChatDetailsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-        } else if (selectedFilter == "Photo" || selectedFilter == "Video" || selectedFilter == "Animation" || selectedFilter == "VideoNote") {
+        } else if (selectedFilter == "All" || selectedFilter == "Photo" || selectedFilter == "Video" || selectedFilter == "Animation" || selectedFilter == "VideoNote") {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(3),
                 modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -118,10 +118,10 @@ fun TelegramChatDetailsScreen(
                 horizontalArrangement = Arrangement.spacedBy(3.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
-                items(visualMedia, key = { it.id }) { message ->
+                items(galleryItems, key = { it.id }) { message ->
                     MediaGridTile(
                         message = message,
-                        onOpen = { if (message.localPath != null) selectedMedia = message },
+                        onOpen = { if (message.localPath != null && message.mediaType in listOf("Photo", "Video", "Animation", "VideoNote")) selectedMedia = message },
                         onDownload = { message.fileId?.let(onDownloadMedia) },
                     )
                 }
