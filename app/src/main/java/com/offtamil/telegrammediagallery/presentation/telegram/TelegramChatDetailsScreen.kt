@@ -32,7 +32,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -257,7 +256,7 @@ private fun FullscreenTelegramMediaViewer(
                     }
                     message.mediaType == "Photo" || message.mediaType == "Animation" ->
                         ZoomableTelegramImage(message)
-                    else -> FullscreenTelegramVideo(message)
+                    else -> FullscreenTelegramVideo(message, isActive = page == pagerState.currentPage)
                 }
             }
             TextButton(
@@ -286,21 +285,24 @@ private fun ZoomableTelegramImage(message: TelegramMessage) {
             contentDescription = message.fileName ?: "Telegram image",
             modifier = Modifier.fillMaxWidth().clipToBounds()
                 .graphicsLayer(scaleX = scale, scaleY = scale)
-                .transformable(transformState),
+                .transformable(transformState, canPan = { scale > 1.01f }),
             contentScale = ContentScale.Fit,
         )
     }
 }
 
 @Composable
-private fun FullscreenTelegramVideo(message: TelegramMessage) {
+private fun FullscreenTelegramVideo(message: TelegramMessage, isActive: Boolean) {
     val context = LocalContext.current
     val player = remember(message.localPath) {
         ExoPlayer.Builder(context).build().apply {
             setMediaItem(MediaItem.fromUri(Uri.fromFile(File(message.localPath!!))))
             prepare()
-            playWhenReady = true
+            playWhenReady = false
         }
+    }
+    LaunchedEffect(player, isActive) {
+        if (isActive) player.play() else player.pause()
     }
     DisposableEffect(player) { onDispose { player.release() } }
     AndroidView(
