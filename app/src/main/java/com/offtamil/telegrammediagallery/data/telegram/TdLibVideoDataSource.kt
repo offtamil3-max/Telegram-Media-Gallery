@@ -14,7 +14,7 @@ class TdLibVideoDataSource(
 ) : BaseDataSource(false) {
     private var uri: Uri? = null
     private var position = 0L
-    private var endPosition = C.LENGTH_UNSET
+    private var endPosition = C.LENGTH_UNSET.toLong()
     private var randomAccessFile: RandomAccessFile? = null
     private var cachedWindowStart = -1L
     private var cachedWindowEnd = -1L
@@ -24,14 +24,14 @@ class TdLibVideoDataSource(
         uri = dataSpec.uri
         position = dataSpec.position
         endPosition = when {
-            dataSpec.length != C.LENGTH_UNSET -> position + dataSpec.length
+            dataSpec.length != C.LENGTH_UNSET.toLong() -> position + dataSpec.length
             fileSize > 0L -> fileSize
-            else -> C.LENGTH_UNSET
+            else -> C.LENGTH_UNSET.toLong()
         }
         opened = true
         transferInitializing(dataSpec)
         transferStarted(dataSpec)
-        return if (endPosition == C.LENGTH_UNSET) C.LENGTH_UNSET else endPosition - position
+        return if (endPosition == C.LENGTH_UNSET.toLong()) C.LENGTH_UNSET else endPosition - position
     }
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
