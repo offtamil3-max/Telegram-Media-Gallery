@@ -1,5 +1,11 @@
 package com.offtamil.telegrammediagallery
 import android.os.Bundle
+import android.content.Intent
+import android.widget.Toast
+import androidx.core.content.FileProvider
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -29,7 +35,6 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
  override fun onCreate(savedInstanceState: Bundle?) {
   super.onCreate(savedInstanceState)
-  cacheDir.resolve("telegram-media-cache").deleteRecursively()
   cacheDir.resolve("telegram-media-cache").mkdirs()
   setContent { MaterialTheme { Surface(Modifier.fillMaxSize(), color=MaterialTheme.colorScheme.background) { TelegramMediaGalleryApp() } } }
  }
@@ -73,7 +78,7 @@ class MainActivity : ComponentActivity() {
   NavigationBarItem(selected=tab==0,onClick={tab=0},icon={Icon(Icons.Default.Send,"Telegram")},label={Text("Telegram")})
   NavigationBarItem(selected=tab==1,onClick={tab=1;chat=null},icon={Icon(Icons.Default.Folder,"Folder")},label={Text("Folder")})
  }}) { padding ->
-  if(tab==1) key(revision) { TelegramFoldersScreen(folders,Modifier.padding(padding)){folderDialog=true} }
+  if(tab==1) key(revision) { TelegramFoldersScreen(store=folders,gateway=gateway,modifier=Modifier.padding(padding),onCreateFolder={folderDialog=true},onShare={media->scope.launch{shareSavedMedia(context,gateway,media,true)}},onOpenFile={media->scope.launch{shareSavedMedia(context,gateway,media,false)}}) }
   else if(auth==TelegramAuthState.Ready && chat!=null) TelegramChatDetailsScreen(
    chatTitle=chat?.title.orEmpty(),messages=messages,onBack={chat=null},
    onLoadMore={scope.launch{gateway.loadMoreMessages()}},
@@ -95,4 +100,22 @@ class MainActivity : ComponentActivity() {
   }},
   confirmButton={TextButton(enabled=folderName.isNotBlank(),onClick={folders.createFolder(folderName.trim());pending?.let{folders.addToFolder(folderName.trim(),it)};revision++;pending=null;folderDialog=false;folderName=""}){Text("Create & Add")}},
   dismissButton={TextButton(onClick={folderDialog=false;pending=null;folderName=""}){Text("Cancel")}})
+}
+
+private suspend fun shareSavedMedia(context: android.content.Context, gateway: NativeTdLibGateway, media: TelegramMessage, share: Boolean) {
+ val id = media.fileId
+ if (id == null || id <= 0) { Toast.makeText(context, "This item has no downloadable file.", Toast.LENGTH_SHORT).show(); return }
+ gateway.downloadMedia(id)
+ val path = withTimeoutOrNull(120_000) { gateway.downloadedFiles.first { it.containsKey(id) }[id] }
+ if (path.isNullOrBlank()) { Toast.makeText(context, "File is still downloading. Please try again.", Toast.LENGTH_LONG).show(); return }
+ val file = File(path)
+ if (!file.exists()) { Toast.makeText(context, "Downloaded file is not available.", Toast.LENGTH_SHORT).show(); return }
+ val uri = FileProvider.getUriForFile(context, BuildConfig.APPLICATION_ID + ".fileprovider", file)
+ val mime = media.mimeType?.takeIf { it.isNotBlank() && it != "image/*" } ?: when (media.mediaType) {
+  "Photo" -> "image/jpeg"; "Video", "VideoNote" -> "video/*"; "Audio", "VoiceNote" -> "audio/*"; else -> "*/*"
+ }
+ val intent = if (share) Intent(Intent.ACTION_SEND).apply { type = mime; putExtra(Intent.EXTRA_STREAM, uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+ else Intent(Intent.ACTION_VIEW).apply { setDataAndType(uri, mime); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+ runCatching { context.startActivity(if (share) Intent.createChooser(intent, "Share Telegram media") else intent) }
+  .onFailure { Toast.makeText(context, "No app can open this file.", Toast.LENGTH_SHORT).show() }
 }
