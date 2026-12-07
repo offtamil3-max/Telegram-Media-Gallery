@@ -57,6 +57,10 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import androidx.media3.datasource.DataSource
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import com.offtamil.telegrammediagallery.data.telegram.NativeTdLibGateway
+import com.offtamil.telegrammediagallery.data.telegram.TdLibVideoDataSource
 import coil.compose.AsyncImage
 import com.offtamil.telegrammediagallery.domain.model.TelegramMessage
 import java.io.File
@@ -70,6 +74,7 @@ fun TelegramChatDetailsScreen(
     onBack: () -> Unit,
     onLoadMore: () -> Unit,
     onDownloadMedia: (Int) -> Unit,
+    gateway: NativeTdLibGateway,
     modifier: Modifier = Modifier,
 ) {
     val filters = listOf("All", "Photo", "Video", "Audio", "Document", "Animation", "VoiceNote")
@@ -130,7 +135,7 @@ fun TelegramChatDetailsScreen(
                 items(visualMedia, key = { it.id }) { message ->
                     MediaGridTile(message = message, onOpen = {
                         selectedMediaId = message.id
-                        message.fileId?.let(onDownloadMedia)
+                        if (message.mediaType != "Video" && message.mediaType != "VideoNote") message.fileId?.let(onDownloadMedia)
                     })
                 }
             }
@@ -181,6 +186,7 @@ fun TelegramChatDetailsScreen(
             items = visualMedia,
             initialPage = start,
             onRequestDownload = onDownloadMedia,
+            gateway = gateway,
             onDismiss = { selectedMediaId = null },
         )
     }
@@ -226,6 +232,7 @@ private fun FullscreenTelegramMediaViewer(
     items: List<TelegramMessage>,
     initialPage: Int,
     onRequestDownload: (Int) -> Unit,
+    gateway: NativeTdLibGateway,
     onDismiss: () -> Unit,
 ) {
     val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { items.size })
@@ -234,7 +241,9 @@ private fun FullscreenTelegramMediaViewer(
     // never requires a separate Download tap.
     LaunchedEffect(pagerState.currentPage, items) {
         for (index in (pagerState.currentPage - 1)..(pagerState.currentPage + 1)) {
-            items.getOrNull(index)?.fileId?.let(onRequestDownload)
+            items.getOrNull(index)?.let { item ->
+                if (item.mediaType != "Video" && item.mediaType != "VideoNote") item.fileId?.let(onRequestDownload)
+            }
         }
     }
 
@@ -260,7 +269,7 @@ private fun FullscreenTelegramMediaViewer(
                     }
                     message.mediaType == "Photo" || message.mediaType == "Animation" ->
                         ZoomableTelegramImage(message)
-                    else -> FullscreenTelegramVideo(message, isActive = page == pagerState.currentPage)
+                    else -> FullscreenTelegramVideo(message, gateway, isActive = page == pagerState.currentPage)
                 }
             }
             TextButton(
@@ -312,11 +321,18 @@ private fun ZoomableTelegramImage(message: TelegramMessage) {
     }
 }
 @Composable
-private fun FullscreenTelegramVideo(message: TelegramMessage, isActive: Boolean) {
+private fun FullscreenTelegramVideo(message: TelegramMessage, gateway: NativeTdLibGateway, isActive: Boolean) {
     val context = LocalContext.current
-    val player = remember(message.localPath) {
+    val player = remember(message.id) {
         ExoPlayer.Builder(context).build().apply {
-            setMediaItem(MediaItem.fromUri(Uri.fromFile(File(message.localPath!!))))
+            val mediaItem = MediaItem.Builder()
+                .setUri(Uri.parse("tdlib://" + message.fileId))
+                .setMimeType(message.mimeType)
+                .build()
+            val factory = DataSource.Factory {
+                TdLibVideoDataSource(gateway, message.fileId ?: 0, message.fileSizeBytes)
+            }
+            setMediaSource(ProgressiveMediaSource.Factory(factory).createMediaSource(mediaItem))
             prepare()
             playWhenReady = false
         }
@@ -324,7 +340,7 @@ private fun FullscreenTelegramVideo(message: TelegramMessage, isActive: Boolean)
     LaunchedEffect(player, isActive) {
         if (isActive) player.play() else player.pause()
     }
-    DisposableEffect(player) { onDispose { player.release() } }
+    DisposableEffect(player) { onDispose { player.release(); message.fileId?.let(gateway::deleteTemporaryMedia) } }
     AndroidView(
         factory = { viewContext -> PlayerView(viewContext).apply { this.player = player; useController = true } },
         update = { it.player = player },
