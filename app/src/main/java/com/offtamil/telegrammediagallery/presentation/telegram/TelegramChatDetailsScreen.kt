@@ -49,8 +49,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.foundation.gestures.rememberTransformableState
-import androidx.compose.foundation.gestures.transformable
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
@@ -278,21 +281,36 @@ private fun FullscreenTelegramMediaViewer(
 @Composable
 private fun ZoomableTelegramImage(message: TelegramMessage) {
     var scale by remember(message.id) { mutableFloatStateOf(1f) }
-    val transformState = rememberTransformableState { zoomChange, _, _ ->
-        scale = (scale * zoomChange).coerceIn(1f, 5f)
-    }
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    var pan by remember(message.id) { mutableStateOf(Offset.Zero) }
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+        val maxPanX = constraints.maxWidth * (scale - 1f) / 2f
+        val maxPanY = constraints.maxHeight * (scale - 1f) / 2f
+        val clampedPan = Offset(pan.x.coerceIn(-maxPanX, maxPanX), pan.y.coerceIn(-maxPanY, maxPanY))
         AsyncImage(
             model = File(message.localPath!!),
             contentDescription = message.fileName ?: "Telegram image",
-            modifier = Modifier.fillMaxWidth().clipToBounds()
-                .graphicsLayer(scaleX = scale, scaleY = scale)
-                .transformable(transformState, canPan = { _ -> scale > 1.01f }),
-            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxSize()
+                .graphicsLayer { scaleX = scale; scaleY = scale; translationX = clampedPan.x; translationY = clampedPan.y }
+                .pointerInput(scale) {
+                    detectTapGestures(onDoubleTap = {
+                        if (scale > 1.01f) { scale = 1f; pan = Offset.Zero } else { scale = 2.5f }
+                    })
+                }
+                .pointerInput(scale) {
+                    detectTransformGestures { _, panChange, zoomChange, _ ->
+                        val nextScale = (scale * zoomChange).coerceIn(1f, 5f)
+                        scale = nextScale
+                        if (nextScale <= 1.01f) pan = Offset.Zero else {
+                            val limitX = size.width * (nextScale - 1f) / 2f
+                            val limitY = size.height * (nextScale - 1f) / 2f
+                            pan = Offset((pan.x + panChange.x).coerceIn(-limitX, limitX), (pan.y + panChange.y).coerceIn(-limitY, limitY))
+                        }
+                    }
+                },
+            contentScale = if (scale > 1.01f) ContentScale.Crop else ContentScale.Fit,
         )
     }
 }
-
 @Composable
 private fun FullscreenTelegramVideo(message: TelegramMessage, isActive: Boolean) {
     val context = LocalContext.current
