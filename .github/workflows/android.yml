@@ -42,6 +42,13 @@ jobs:
           test -f app/src/main/java/org/drinkless/tdlib/TdApi.java
           test -f app/src/main/jniLibs/arm64-v8a/libtdjni.so
 
+      # Reuse one signing identity so future APKs update in place and retain app data.
+      - name: Restore stable Android debug signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: telegram-media-gallery-debug-signing-v1
+
       - name: Build debug APK
         env:
           TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
@@ -52,4 +59,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: telegram-media-gallery-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/debug/**/*.apk
