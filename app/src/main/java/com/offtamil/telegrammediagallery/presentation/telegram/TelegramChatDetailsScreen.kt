@@ -49,7 +49,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Offset
@@ -300,22 +301,18 @@ private fun ZoomableTelegramImage(message: TelegramMessage) {
             contentDescription = message.fileName ?: "Telegram image",
             modifier = Modifier.fillMaxSize()
                 .graphicsLayer { scaleX = scale; scaleY = scale; translationX = clampedPan.x; translationY = clampedPan.y }
-                .pointerInput(scale) {
-                    detectTapGestures(onDoubleTap = {
-                        if (scale > 1.01f) { scale = 1f; pan = Offset.Zero } else { scale = 2.5f }
-                    })
-                }
-                .pointerInput(scale) {
-                    detectTransformGestures { _, panChange, zoomChange, _ ->
+                .transformable(
+                    state = rememberTransformableState { zoomChange, panChange, _ ->
                         val nextScale = (scale * zoomChange).coerceIn(1f, 5f)
                         scale = nextScale
                         if (nextScale <= 1.01f) pan = Offset.Zero else {
-                            val limitX = size.width * (nextScale - 1f) / 2f
-                            val limitY = size.height * (nextScale - 1f) / 2f
+                            val limitX = constraints.maxWidth * (nextScale - 1f) / 2f
+                            val limitY = constraints.maxHeight * (nextScale - 1f) / 2f
                             pan = Offset((pan.x + panChange.x).coerceIn(-limitX, limitX), (pan.y + panChange.y).coerceIn(-limitY, limitY))
                         }
-                    }
-                },
+                    },
+                    canPan = { scale > 1.01f },
+                ),
             contentScale = if (scale > 1.01f) ContentScale.Crop else ContentScale.Fit,
         )
     }
