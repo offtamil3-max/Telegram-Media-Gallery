@@ -18,6 +18,8 @@ interface TdLibGateway {
     suspend fun checkAuthenticationPassword(password: String)
     suspend fun openChat(chatId: Long, limit: Int = 50)
     suspend fun downloadMedia(fileId: Int)
+    fun downloadMediaRangeBlocking(fileId: Int, offset: Long, limit: Long): java.io.File?
+    fun deleteTemporaryMedia(fileId: Int)
     suspend fun loadMoreMessages(limit: Int = 50)
     suspend fun loadMoreChats(limit: Int = 100)
     suspend fun close()
