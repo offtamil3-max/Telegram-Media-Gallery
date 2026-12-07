@@ -43,6 +43,7 @@ import java.io.File
 import java.text.DateFormat
 import java.util.Date
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable fun TelegramChatDetailsScreen(chatTitle:String,messages:List<TelegramMessage>,onBack:()->Unit,onLoadMore:()->Unit,onDownloadMedia:(Int)->Unit,onLongPressMedia:(TelegramMessage)->Unit,gateway:NativeTdLibGateway,modifier:Modifier=Modifier) {
  val filters=listOf("All","Photo","Video","Audio","Document","Animation","VoiceNote")
  var filter by remember{mutableStateOf("All")}
@@ -117,5 +118,5 @@ import java.util.Date
  }}
  LaunchedEffect(player,active){if(active)player.play()else player.pause()}
  DisposableEffect(player,server){onDispose{player.release();server.close();m.fileId?.let(gateway::deleteTemporaryMedia)}}
- AndroidView(factory={PlayerView(it).apply{player=this@apply.player;useController=true}},update={it.player=player},modifier=Modifier.fillMaxSize())
+ AndroidView(factory={PlayerView(it).apply{this.player=player;useController=true}},update={it.player=player},modifier=Modifier.fillMaxSize())
 }
