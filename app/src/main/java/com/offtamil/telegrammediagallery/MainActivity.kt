@@ -65,6 +65,8 @@ private val destinations = listOf(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        cacheDir.resolve("telegram-media-cache").deleteRecursively()
+        cacheDir.resolve("telegram-media-cache").mkdirs()
         setContent {
             MaterialTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -96,7 +98,8 @@ private fun TelegramMediaGalleryApp() {
                     apiId = BuildConfig.TELEGRAM_API_ID,
                     apiHash = BuildConfig.TELEGRAM_API_HASH,
                     databaseDirectory = context.getDir("tdlib", android.content.Context.MODE_PRIVATE).absolutePath,
-                    filesDirectory = context.getDir("tdlib_files", android.content.Context.MODE_PRIVATE).absolutePath,
+                    filesDirectory = context.cacheDir.resolve("telegram-media-cache").absolutePath,
+                    useFileDatabase = false,
                     systemLanguageCode = java.util.Locale.getDefault().toLanguageTag(),
                     deviceModel = android.os.Build.MODEL ?: "Android",
                     applicationVersion = BuildConfig.VERSION_NAME,
