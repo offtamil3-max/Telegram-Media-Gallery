@@ -23,6 +23,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -30,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -68,18 +70,18 @@ fun TelegramChatDetailsScreen(
 ) {
     val filters = listOf("All", "Photo", "Video", "Audio", "Document", "Animation", "VoiceNote")
     var selectedFilter by remember { mutableStateOf("All") }
-    var selectedMedia by remember { mutableStateOf<TelegramMessage?>(null) }
+    var selectedMediaId by remember { mutableStateOf<Long?>(null) }
     val filtered = remember(messages, selectedFilter) {
         if (selectedFilter == "All") messages
         else messages.filter { it.mediaType.contains(selectedFilter, ignoreCase = true) }
     }
     val visualMedia = remember(filtered) {
-        filtered.filter { it.mediaType == "Photo" || it.mediaType == "Video" || it.mediaType == "Animation" || it.mediaType == "VideoNote" }
+        filtered.filter {
+            it.mediaType == "Photo" || it.mediaType == "Video" ||
+                it.mediaType == "Animation" || it.mediaType == "VideoNote"
+        }
     }
     val listMedia = remember(filtered) { filtered.filterNot { it in visualMedia } }
-    val galleryItems = remember(filtered, selectedFilter) {
-        if (selectedFilter == "All") visualMedia else filtered
-    }
 
     Column(modifier = modifier.fillMaxSize()) {
         Column(
@@ -113,7 +115,7 @@ fun TelegramChatDetailsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-        } else if (selectedFilter == "All" || selectedFilter == "Photo" || selectedFilter == "Video" || selectedFilter == "Animation" || selectedFilter == "VideoNote") {
+        } else if (selectedFilter in listOf("All", "Photo", "Video", "Animation", "VideoNote")) {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(3),
                 modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -121,12 +123,11 @@ fun TelegramChatDetailsScreen(
                 horizontalArrangement = Arrangement.spacedBy(3.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
-                items(galleryItems, key = { it.id }) { message ->
-                    MediaGridTile(
-                        message = message,
-                        onOpen = { if (message.localPath != null) selectedMedia = message else message.fileId?.let(onDownloadMedia) },
-                        onDownload = { message.fileId?.let(onDownloadMedia) },
-                    )
+                items(visualMedia, key = { it.id }) { message ->
+                    MediaGridTile(message = message, onOpen = {
+                        selectedMediaId = message.id
+                        message.fileId?.let(onDownloadMedia)
+                    })
                 }
             }
         } else {
@@ -157,7 +158,7 @@ fun TelegramChatDetailsScreen(
                             if (message.localPath == null && message.fileId != null) {
                                 OutlinedButton(onClick = { onDownloadMedia(message.fileId) }) { Text("Download") }
                             } else if (message.localPath != null) {
-                                OutlinedButton(onClick = { selectedMedia = message }) { Text("Open") }
+                                OutlinedButton(onClick = { onDownloadMedia(message.fileId ?: return@OutlinedButton) }) { Text("Open") }
                             }
                         }
                     }
@@ -169,35 +170,37 @@ fun TelegramChatDetailsScreen(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         ) { Text("Load older messages") }
     }
-    selectedMedia?.let { media ->
-        val pages = visualMedia.filter { it.localPath != null }
-        val start = pages.indexOfFirst { it.id == media.id }.coerceAtLeast(0)
+
+    selectedMediaId?.let { mediaId ->
+        val start = visualMedia.indexOfFirst { it.id == mediaId }.coerceAtLeast(0)
         FullscreenTelegramMediaViewer(
-            items = pages,
+            items = visualMedia,
             initialPage = start,
-            onDismiss = { selectedMedia = null },
+            onRequestDownload = onDownloadMedia,
+            onDismiss = { selectedMediaId = null },
         )
     }
 }
 
 @Composable
-private fun MediaGridTile(message: TelegramMessage, onOpen: () -> Unit, onDownload: () -> Unit) {
+private fun MediaGridTile(message: TelegramMessage, onOpen: () -> Unit) {
+    val previewPath = message.thumbnailPath ?: message.localPath
     Box(
         modifier = Modifier.fillMaxWidth().aspectRatio(1f).clipToBounds()
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .clickable { if (message.localPath != null) onOpen() else onDownload() },
+            .clickable(onClick = onOpen),
         contentAlignment = Alignment.Center,
     ) {
-        if (message.localPath != null && (message.mediaType == "Photo" || message.mediaType == "Animation")) {
+        if (previewPath != null) {
             AsyncImage(
-                model = File(message.localPath),
-                contentDescription = message.fileName ?: "Telegram photo",
+                model = File(previewPath),
+                contentDescription = message.fileName ?: "Telegram ${message.mediaType.lowercase()}",
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
             )
         } else {
             Text(
-                if (message.localPath == null) "↓\n${message.mediaType}" else "▶\n${message.mediaType}",
+                message.mediaType,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelLarge,
             )
@@ -206,7 +209,8 @@ private fun MediaGridTile(message: TelegramMessage, onOpen: () -> Unit, onDownlo
             Text(
                 "▶",
                 modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp)
-                    .background(Color.Black.copy(alpha = 0.65f), MaterialTheme.shapes.small).padding(horizontal = 8.dp, vertical = 3.dp),
+                    .background(Color.Black.copy(alpha = 0.68f), MaterialTheme.shapes.small)
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
                 color = Color.White,
             )
         }
@@ -217,9 +221,19 @@ private fun MediaGridTile(message: TelegramMessage, onOpen: () -> Unit, onDownlo
 private fun FullscreenTelegramMediaViewer(
     items: List<TelegramMessage>,
     initialPage: Int,
+    onRequestDownload: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { items.size })
+
+    // The selected item and its neighbours are fetched automatically. Swiping
+    // never requires a separate Download tap.
+    LaunchedEffect(pagerState.currentPage, items) {
+        for (index in (pagerState.currentPage - 1)..(pagerState.currentPage + 1)) {
+            items.getOrNull(index)?.fileId?.let(onRequestDownload)
+        }
+    }
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
@@ -231,10 +245,18 @@ private fun FullscreenTelegramMediaViewer(
                 key = { page -> items[page].id },
             ) { page ->
                 val message = items[page]
-                if (message.mediaType == "Photo" || message.mediaType == "Animation") {
-                    ZoomableTelegramImage(message)
-                } else {
-                    FullscreenTelegramVideo(message)
+                when {
+                    message.localPath == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = Color.White)
+                        Text(
+                            "Loading media…",
+                            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 64.dp),
+                            color = Color.White,
+                        )
+                    }
+                    message.mediaType == "Photo" || message.mediaType == "Animation" ->
+                        ZoomableTelegramImage(message)
+                    else -> FullscreenTelegramVideo(message)
                 }
             }
             TextButton(
