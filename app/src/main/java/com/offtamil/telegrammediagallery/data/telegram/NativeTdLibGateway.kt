@@ -27,6 +27,8 @@ class NativeTdLibGateway : TdLibGateway {
     override val chatMessages: StateFlow<List<TelegramMessage>> = mutableChatMessages
     private val mutableActiveChatId = MutableStateFlow<Long?>(null)
     override val activeChatId: StateFlow<Long?> = mutableActiveChatId
+    private val mutableDownloadedFiles = MutableStateFlow<Map<Int, String>>(emptyMap())
+    override val downloadedFiles: StateFlow<Map<Int, String>> = mutableDownloadedFiles
     @Volatile private var oldestLoadedMessageId: Long = 0L
     private val chatCache = java.util.concurrent.ConcurrentHashMap<Long, TdApi.Chat>()
     @Volatile private var initialChatLoadRequested = false
@@ -48,6 +50,7 @@ class NativeTdLibGateway : TdLibGateway {
                         is TdApi.UpdateAuthorizationState -> handleAuthorizationState(update.authorizationState)
                         is TdApi.UpdateNewChat -> upsertChat(update.chat)
                         is TdApi.UpdateNewMessage -> appendMessage(update.message)
+                        is TdApi.UpdateFile -> publishDownloadedFile(update.file)
                         is TdApi.UpdateChatTitle -> updateChat(update.chatId) { it.title = update.title }
                         is TdApi.UpdateChatLastMessage -> {
                             updateChat(update.chatId) { it.lastMessage = update.lastMessage }
@@ -168,13 +171,33 @@ class NativeTdLibGateway : TdLibGateway {
 
     private fun toTelegramMessage(message: TdApi.Message): TelegramMessage {
         val content = message.content
-        val type = content.javaClass.simpleName.removePrefix("Message").ifBlank { "Message" }
-        val preview = when (content) {
-            is TdApi.MessageText -> content.text.text
+        val metadata = when (content) {
+            is TdApi.MessagePhoto -> Triple(content.photo.sizes.maxByOrNull { it.width * it.height }?.photo?.id, "image/*", "Photo")
+            is TdApi.MessageVideo -> Triple(content.video.video.id, content.video.mimeType, content.video.fileName.ifBlank { "video" })
+            is TdApi.MessageDocument -> Triple(content.document.document.id, content.document.mimeType, content.document.fileName.ifBlank { "document" })
+            is TdApi.MessageAudio -> Triple(content.audio.audio.id, content.audio.mimeType, content.audio.fileName.ifBlank { "audio" })
+            is TdApi.MessageAnimation -> Triple(content.animation.animation.id, content.animation.mimeType, content.animation.fileName.ifBlank { "animation" })
+            is TdApi.MessageVoiceNote -> Triple(content.voiceNote.voice.id, content.voiceNote.mimeType, "voice-message")
+            is TdApi.MessageVideoNote -> Triple(content.videoNote.video.id, "video/mp4", "video-message")
+            else -> Triple(null, null, null)
+        }
+        val type = when (content) {
             is TdApi.MessagePhoto -> "Photo"
             is TdApi.MessageVideo -> "Video"
             is TdApi.MessageDocument -> "Document"
             is TdApi.MessageAudio -> "Audio"
+            is TdApi.MessageAnimation -> "Animation"
+            is TdApi.MessageVoiceNote -> "VoiceNote"
+            is TdApi.MessageVideoNote -> "VideoNote"
+            is TdApi.MessageText -> "Text"
+            else -> content.javaClass.simpleName.removePrefix("Message").ifBlank { "Message" }
+        }
+        val preview = when (content) {
+            is TdApi.MessageText -> content.text.text
+            is TdApi.MessagePhoto -> "Photo"
+            is TdApi.MessageVideo -> "Video"
+            is TdApi.MessageDocument -> content.document.fileName
+            is TdApi.MessageAudio -> content.audio.fileName
             is TdApi.MessageAnimation -> "Animation"
             is TdApi.MessageVoiceNote -> "Voice message"
             is TdApi.MessageVideoNote -> "Video message"
@@ -186,97 +209,25 @@ class NativeTdLibGateway : TdLibGateway {
             dateUnix = message.date,
             mediaType = type,
             preview = preview,
+            fileId = metadata.first,
+            fileName = metadata.third,
+            mimeType = metadata.second,
         )
     }
 
-    override suspend fun loadMoreChats(limit: Int) {
-        if (mutableAuthorizationState.value != TelegramAuthState.Ready) return
-        send(TdApi.LoadChats(TdApi.ChatListMain(), limit.coerceIn(1, 100)))
+    override suspend fun downloadMedia(fileId: Int) {
+        send(TdApi.DownloadFile(fileId, 32, 0L, 0L, false))
     }
 
-    private fun upsertChat(chat: TdApi.Chat) {
-        chatCache[chat.id] = chat
-        publishChats()
-    }
-
-    private fun updateChat(chatId: Long, change: (TdApi.Chat) -> Unit) {
-        val chat = chatCache[chatId] ?: return
-        synchronized(chat) { change(chat) }
-        publishChats()
-    }
-
-    private fun updatePositions(chatId: Long, positions: Array<TdApi.ChatPosition>) {
-        val chat = chatCache[chatId] ?: return
-        synchronized(chat) { chat.positions = positions }
-        publishChats()
-    }
-
-    private fun updateSinglePosition(chatId: Long, position: TdApi.ChatPosition) {
-        val chat = chatCache[chatId] ?: return
-        synchronized(chat) {
-            val current = chat.positions.filterNot { it.list is TdApi.ChatListMain }
-            chat.positions = if (position.list is TdApi.ChatListMain && position.order != 0L) {
-                (current + position).toTypedArray()
-            } else current.toTypedArray()
-        }
-        publishChats()
-    }
-
-    private fun publishChats() {
-        val result = chatCache.values.map { chat ->
-            val mainOrder = chat.positions.firstOrNull { it.list is TdApi.ChatListMain }?.order ?: 0L
-            val kind = when (val type = chat.type) {
-                is TdApi.ChatTypePrivate -> "Private chat"
-                is TdApi.ChatTypeBasicGroup -> "Group"
-                is TdApi.ChatTypeSupergroup -> if (type.isChannel) "Channel" else "Group"
-                is TdApi.ChatTypeSecret -> "Secret chat"
-                else -> "Chat"
-            }
-            val preview = chat.lastMessage?.content?.javaClass?.simpleName
-                ?.removePrefix("Message")?.takeIf { it.isNotBlank() } ?: ""
-            TelegramChat(
-                id = chat.id,
-                title = chat.title,
-                kind = kind,
-                lastMessagePreview = preview,
-                unreadCount = chat.unreadCount,
-                order = mainOrder,
-            )
-        }.sortedWith(compareByDescending<TelegramChat> { it.order }.thenByDescending { it.id })
-        mutableChats.value = result
-    }
-
-    override suspend fun setPhoneNumber(phoneNumber: String) {
-        send(TdApi.SetAuthenticationPhoneNumber(phoneNumber, null))
-    }
-
-    override suspend fun checkAuthenticationCode(code: String) {
-        send(TdApi.CheckAuthenticationCode(code))
-    }
-
-    override suspend fun checkAuthenticationPassword(password: String) {
-        send(TdApi.CheckAuthenticationPassword(password))
-    }
-
-    override suspend fun close() {
-        mutableAuthorizationState.value = TelegramAuthState.Closing
-        send(TdApi.Close())
-        client = null
-    }
-
-    private fun send(function: TdApi.Function<*>, onResult: ((TdApi.Object) -> Unit)? = null) {
-        val activeClient = client
-        if (activeClient == null) {
-            mutableAuthorizationState.value =
-                TelegramAuthState.Error("Telegram client is not initialized")
-            return
-        }
-        activeClient.send(function) { result ->
-            onResult?.invoke(result)
-            if (result is TdApi.Error) {
-                mutableAuthorizationState.value =
-                    TelegramAuthState.Error(result.message)
+    private fun publishDownloadedFile(file: TdApi.File) {
+        if (file.local.isDownloadingCompleted && file.local.path.isNotBlank()) {
+            mutableDownloadedFiles.value = mutableDownloadedFiles.value + (file.id to file.local.path)
+            val activeId = mutableActiveChatId.value ?: return
+            mutableChatMessages.value = mutableChatMessages.value.map { message ->
+                if (message.fileId == file.id && message.chatId == activeId) {
+                    message.copy(localPath = file.local.path)
+                } else message
             }
         }
     }
-}
+
