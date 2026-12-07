@@ -33,6 +33,8 @@ class NativeTdLibGateway : TdLibGateway {
     private val chatCache = java.util.concurrent.ConcurrentHashMap<Long, TdApi.Chat>()
     private val requestedMediaFiles = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()
     private val mediaRangeLock = Any()
+    private val fileProgressLock = Object()
+    private val latestTdFiles = java.util.concurrent.ConcurrentHashMap<Int, TdApi.File>()
     @Volatile private var initialChatLoadRequested = false
 
     @Volatile
@@ -285,15 +287,39 @@ class NativeTdLibGateway : TdLibGateway {
         synchronized(mediaRangeLock) {
             val activeClient = client ?: return@synchronized null
             if (fileId <= 0 || offset < 0L || limit <= 0L) return@synchronized null
-            val latch = java.util.concurrent.CountDownLatch(1)
-            var downloaded: TdApi.File? = null
+
+            val requiredEnd = offset + limit
+            var requestError: String? = null
             activeClient.send(TdApi.DownloadFile(fileId, 32, offset, limit, true)) { result ->
-                if (result is TdApi.File) downloaded = result
-                latch.countDown()
+                synchronized(fileProgressLock) {
+                    when (result) {
+                        is TdApi.File -> latestTdFiles[fileId] = result
+                        is TdApi.Error -> requestError = result.message
+                    }
+                    fileProgressLock.notifyAll()
+                }
             }
-            if (!latch.await(120, java.util.concurrent.TimeUnit.SECONDS)) return@synchronized null
-            val path = downloaded?.local?.path?.takeIf { it.isNotBlank() } ?: return@synchronized null
-            java.io.File(path).takeIf { it.exists() && it.length() > 0L }
+
+            val deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(120)
+            synchronized(fileProgressLock) {
+                while (true) {
+                    requestError?.let { return@synchronized null }
+                    val file = latestTdFiles[fileId]
+                    if (file != null && file.local.path.isNotBlank()) {
+                        val localFile = java.io.File(file.local.path)
+                        val rangeReady = file.local.isDownloadingCompleted ||
+                            file.local.downloadedPrefixSize >= requiredEnd
+                        if (rangeReady && localFile.exists() && localFile.length() >= requiredEnd) {
+                            return@synchronized localFile
+                        }
+                    }
+                    val remaining = deadline - System.nanoTime()
+                    if (remaining <= 0L) return@synchronized null
+                    val waitMillis = (remaining / 1_000_000L).coerceAtLeast(1L)
+                    fileProgressLock.wait(waitMillis)
+                }
+                @Suppress("UNREACHABLE_CODE") null
+            }
         }
 
     override fun deleteTemporaryMedia(fileId: Int) {
@@ -308,6 +334,8 @@ class NativeTdLibGateway : TdLibGateway {
     }
 
     private fun publishDownloadedFile(file: TdApi.File) {
+        latestTdFiles[file.id] = file
+        synchronized(fileProgressLock) { fileProgressLock.notifyAll() }
         if (!file.local.isDownloadingCompleted || file.local.path.isBlank()) return
         mutableDownloadedFiles.value = mutableDownloadedFiles.value + (file.id to file.local.path)
         requestedMediaFiles.remove(file.id)
