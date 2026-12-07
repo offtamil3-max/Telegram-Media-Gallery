@@ -6,6 +6,10 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -51,6 +55,20 @@ import java.util.Date
  val filtered=remember(messages,filter){if(filter=="All")messages else messages.filter{it.mediaType.contains(filter,true)}}
  val visual=remember(filtered){filtered.filter{it.mediaType in listOf("Photo","Video","Animation","VideoNote")}}
  val other=remember(filtered){filtered.filterNot{it in visual}}
+ val gridState=rememberLazyGridState()
+ val listState=rememberLazyListState()
+ LaunchedEffect(gridState,visual.size,filter){
+  var requestedForCount=-1
+  snapshotFlow{val info=gridState.layoutInfo;info.totalItemsCount to (info.visibleItemsInfo.lastOrNull()?.index?:-1)}.distinctUntilChanged().collect{(total,last)->
+   if(total>0&&last>=total-8&&requestedForCount!=total){requestedForCount=total;onLoadMore()}
+  }
+ }
+ LaunchedEffect(listState,other.size,filter){
+  var requestedForCount=-1
+  snapshotFlow{val info=listState.layoutInfo;info.totalItemsCount to (info.visibleItemsInfo.lastOrNull()?.index?:-1)}.distinctUntilChanged().collect{(total,last)->
+   if(total>0&&last>=total-8&&requestedForCount!=total){requestedForCount=total;onLoadMore()}
+  }
+ }
  Column(modifier.fillMaxSize()){
   Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
    TextButton(onClick=onBack,contentPadding=PaddingValues(0.dp)){Text("‹ Back to chats")}
@@ -61,15 +79,14 @@ import java.util.Date
    filters.forEach{FilterChip(selected=filter==it,onClick={filter=it},label={Text(it)})}
   }
   if(filtered.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){Text(if(messages.isEmpty())"Loading messages…" else "No matching messages.")}
-  else if(filter in listOf("All","Photo","Video","Animation","VideoNote")) LazyVerticalGrid(GridCells.Fixed(3),Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(3.dp),horizontalArrangement=Arrangement.spacedBy(3.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
+  else if(filter in listOf("All","Photo","Video","Animation","VideoNote")) LazyVerticalGrid(GridCells.Fixed(3),Modifier.weight(1f).fillMaxWidth(),state=gridState,contentPadding=PaddingValues(3.dp),horizontalArrangement=Arrangement.spacedBy(3.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
    items(visual,key={it.id}){m->MediaGridTile(m,{selected=m.id;if(m.mediaType!="Video"&&m.mediaType!="VideoNote")m.fileId?.let(onDownloadMedia)},{onLongPressMedia(m)})}
-  } else LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+  } else LazyColumn(state=listState,modifier=Modifier.weight(1f),contentPadding=PaddingValues(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
    items(other,key={it.id}){m->Card(Modifier.fillMaxWidth()){Row(Modifier.fillMaxWidth().combinedClickable(onClick={m.fileId?.let(onDownloadMedia)},onLongClick={onLongPressMedia(m)}).padding(14.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
     Column(Modifier.weight(1f)){Text(m.mediaType,color=MaterialTheme.colorScheme.primary);Text(m.fileName?.takeIf{it.isNotBlank()}?:m.preview,maxLines=2);Text(DateFormat.getDateTimeInstance().format(Date(m.dateUnix*1000L)),style=MaterialTheme.typography.labelSmall)}
     if(m.fileId!=null)OutlinedButton(onClick={onDownloadMedia(m.fileId)}){Text(if(m.localPath==null)"Download" else "Open")}
    }}}
   }
-  OutlinedButton(onClick=onLoadMore,Modifier.fillMaxWidth().padding(12.dp)){Text("Load older messages")}
  }
  selected?.let{id->val start=visual.indexOfFirst{it.id==id}.coerceAtLeast(0);FullscreenTelegramMediaViewer(visual,start,onDownloadMedia,gateway){selected=null}}
 }
