@@ -46,7 +46,7 @@ class TelegramFolderStore(context:Context){
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){TextButton(onClick={selected=null;revision++}){Text("‹ Folders")};TextButton(onClick={store.clear(n);revision++}){Text("Clear Folder")}}
    Text(n,style=MaterialTheme.typography.titleLarge)
    val list=remember(revision,n){store.contents(n)}
-   if(list.isEmpty())Text("This folder is empty.") else LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){items(list,key{it.key()}){m->Card(Modifier.fillMaxWidth()){Column(Modifier.padding(14.dp)){Text(m.title,style=MaterialTheme.typography.titleMedium);Text("${m.mediaType} • Telegram message ${m.messageId}",style=MaterialTheme.typography.bodySmall)}}}}
+   if(list.isEmpty())Text("This folder is empty.") else LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){items(list, key = { it.key() }){m->Card(Modifier.fillMaxWidth()){Column(Modifier.padding(14.dp)){Text(m.title,style=MaterialTheme.typography.titleMedium);Text("${m.mediaType} • Telegram message ${m.messageId}",style=MaterialTheme.typography.bodySmall)}}}}
   }
  }
 }
