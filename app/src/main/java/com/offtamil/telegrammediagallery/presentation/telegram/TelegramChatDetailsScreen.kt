@@ -285,7 +285,7 @@ private fun ZoomableTelegramImage(message: TelegramMessage) {
             contentDescription = message.fileName ?: "Telegram image",
             modifier = Modifier.fillMaxWidth().clipToBounds()
                 .graphicsLayer(scaleX = scale, scaleY = scale)
-                .transformable(transformState, canPan = { scale > 1.01f }),
+                .transformable(transformState, canPan = { _ -> scale > 1.01f }),
             contentScale = ContentScale.Fit,
         )
     }
