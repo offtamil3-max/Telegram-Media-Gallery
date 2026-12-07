@@ -105,7 +105,7 @@ import java.util.Date
  }
 }
 @Composable private fun FullscreenTelegramVideo(m:TelegramMessage,gateway:NativeTdLibGateway,active:Boolean){
- val server=remember(m.id,m.fileId){val id=m.fileId;if(id==null||id<=0)null else runCatching{LocalTelegramStreamingServer(gateway,id,m.fileSizeBytes,m.mimeType).also{it.start()}}.getOrNull()}
+ val server=remember(m.id,m.fileId){val id=m.fileId;if(id==null||id<=0)null else runCatching{LocalTelegramStreamingServer(gateway = gateway, fileId = id, fileSizeBytes = m.fileSizeBytes, mimeType = m.mimeType).also{it.start()}}.getOrNull()}
  if(server==null)Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){Text("Unable to start Telegram video stream",color=Color.White)}else LocalHttpTelegramVideoPlayer(m,gateway,server,active)
 }
 @Composable private fun LocalHttpTelegramVideoPlayer(m:TelegramMessage,gateway:NativeTdLibGateway,server:LocalTelegramStreamingServer,active:Boolean){
