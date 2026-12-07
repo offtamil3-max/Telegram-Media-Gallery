@@ -32,6 +32,7 @@ class NativeTdLibGateway : TdLibGateway {
     @Volatile private var oldestLoadedMessageId: Long = 0L
     private val chatCache = java.util.concurrent.ConcurrentHashMap<Long, TdApi.Chat>()
     private val requestedMediaFiles = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()
+    private val mediaRangeLock = Any()
     @Volatile private var initialChatLoadRequested = false
 
     @Volatile
