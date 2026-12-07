@@ -1,206 +1,86 @@
 package com.offtamil.telegrammediagallery
-
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Send
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.offtamil.telegrammediagallery.data.telegram.NativeTdLibGateway
 import com.offtamil.telegrammediagallery.data.telegram.TdLibParameters
 import com.offtamil.telegrammediagallery.domain.model.TelegramAuthState
 import com.offtamil.telegrammediagallery.domain.model.TelegramChat
+import com.offtamil.telegrammediagallery.domain.model.TelegramMessage
 import com.offtamil.telegrammediagallery.presentation.telegram.TelegramConnectionScreen
 import com.offtamil.telegrammediagallery.presentation.telegram.TelegramChatsScreen
 import com.offtamil.telegrammediagallery.presentation.telegram.TelegramChatDetailsScreen
 import kotlinx.coroutines.launch
-import androidx.compose.runtime.rememberCoroutineScope
-
-private data class AppDestination(val label: String, val icon: ImageVector, val title: String, val description: String)
-
-private val destinations = listOf(
-    AppDestination("Home", Icons.Default.Home, "Your media, in one place", "Browse Telegram media and files stored on this phone."),
-    AppDestination("Telegram", Icons.Default.Send, "Telegram library", "Connect your Telegram account to browse your own media."),
-    AppDestination("Gallery", Icons.Default.Image, "Gallery", "Photos and videos from connected sources will appear here."),
-    AppDestination("Local Files", Icons.Default.Folder, "Local files", "Browse folders and files stored on this device."),
-    AppDestination("Settings", Icons.Default.Settings, "Settings", "Account, storage, playback and app preferences."),
-)
 
 class MainActivity : ComponentActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        cacheDir.resolve("telegram-media-cache").deleteRecursively()
-        cacheDir.resolve("telegram-media-cache").mkdirs()
-        setContent {
-            MaterialTheme {
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    TelegramMediaGalleryApp()
-                }
-            }
-        }
-    }
+ override fun onCreate(savedInstanceState: Bundle?) {
+  super.onCreate(savedInstanceState)
+  cacheDir.resolve("telegram-media-cache").deleteRecursively()
+  cacheDir.resolve("telegram-media-cache").mkdirs()
+  setContent { MaterialTheme { Surface(Modifier.fillMaxSize(), color=MaterialTheme.colorScheme.background) { TelegramMediaGalleryApp() } } }
+ }
 }
 
-@Composable
-private fun TelegramMediaGalleryApp() {
-    val context = LocalContext.current
-    val gateway = remember { NativeTdLibGateway() }
-    val tdState by gateway.authorizationState.collectAsState()
-    val telegramChats by gateway.chats.collectAsState()
-    val chatMessages by gateway.chatMessages.collectAsState()
-    val downloadedFiles by gateway.downloadedFiles.collectAsState()
-    val scope = rememberCoroutineScope()
-    val credentialsMissing = BuildConfig.TELEGRAM_API_ID <= 0 || BuildConfig.TELEGRAM_API_HASH.isBlank()
-    val shownAuthState = if (credentialsMissing) {
-        TelegramAuthState.Error("Telegram API ID / API Hash are not configured in GitHub Actions secrets.")
-    } else tdState
-
-    LaunchedEffect(credentialsMissing) {
-        if (!credentialsMissing) {
-            gateway.initialize(
-                TdLibParameters(
-                    apiId = BuildConfig.TELEGRAM_API_ID,
-                    apiHash = BuildConfig.TELEGRAM_API_HASH,
-                    databaseDirectory = context.getDir("tdlib", android.content.Context.MODE_PRIVATE).absolutePath,
-                    filesDirectory = context.cacheDir.resolve("telegram-media-cache").absolutePath,
-                    useFileDatabase = false,
-                    systemLanguageCode = java.util.Locale.getDefault().toLanguageTag(),
-                    deviceModel = android.os.Build.MODEL ?: "Android",
-                    applicationVersion = BuildConfig.VERSION_NAME,
-                ),
-            )
-        }
-    }
-
-    var selectedIndex by rememberSaveable { mutableIntStateOf(0) }
-    var selectedSection by remember { mutableStateOf<String?>(null) }
-    var selectedChat by remember { mutableStateOf<TelegramChat?>(null) }
-    val destination = destinations[selectedIndex]
-
-    Scaffold(bottomBar = {
-        NavigationBar {
-            destinations.forEachIndexed { index, item ->
-                NavigationBarItem(
-                    selected = selectedIndex == index,
-                    onClick = { selectedIndex = index },
-                    icon = { Icon(item.icon, contentDescription = item.label) },
-                    label = { Text(item.label) },
-                )
-            }
-        }
-    }) { innerPadding ->
-        if (destination.label == "Telegram" && shownAuthState == TelegramAuthState.Ready && selectedChat != null) {
-            TelegramChatDetailsScreen(
-                chatTitle = selectedChat?.title.orEmpty(),
-                messages = chatMessages,
-                onBack = { selectedChat = null },
-                onLoadMore = { scope.launch { gateway.loadMoreMessages() } },
-                onDownloadMedia = { fileId -> scope.launch { gateway.downloadMedia(fileId) } },
-                gateway = gateway,
-                modifier = Modifier.padding(innerPadding),
-            )
-        } else if (destination.label == "Telegram" && shownAuthState == TelegramAuthState.Ready) {
-            TelegramChatsScreen(
-                chats = telegramChats,
-                onLoadMore = { scope.launch { gateway.loadMoreChats() } },
-                onChatClick = { chat ->
-                    selectedChat = chat
-                    scope.launch { gateway.openChat(chat.id) }
-                },
-                modifier = Modifier.padding(innerPadding),
-            )
-        } else if (destination.label == "Telegram") {
-            TelegramConnectionScreen(
-                authorizationState = shownAuthState,
-                onSubmitPhone = { value -> scope.launch { runCatching { gateway.setPhoneNumber(value) }.onFailure { } } },
-                onSubmitCode = { value -> scope.launch { runCatching { gateway.checkAuthenticationCode(value) }.onFailure { } } },
-                onSubmitPassword = { value -> scope.launch { runCatching { gateway.checkAuthenticationPassword(value) }.onFailure { } } },
-                modifier = Modifier.padding(innerPadding),
-            )
-        } else {
-            DestinationScreen(
-                destination = destination,
-                modifier = Modifier.padding(innerPadding),
-                onSectionClick = { section ->
-                    if (section == "Telegram account") selectedIndex = 1 else selectedSection = section
-                },
-            )
-        }
-    }
-
-    selectedSection?.let { section ->
-        AlertDialog(
-            onDismissRequest = { selectedSection = null },
-            title = { Text(section) },
-            text = { Text(when (section) {
-                "Storage and cache" -> "Storage controls will be connected after media storage is implemented."
-                "Video player" -> "The advanced video player is planned for a later milestone."
-                "About" -> "Telegram Media Gallery is an independent app project."
-                else -> "$section is not connected yet."
-            }) },
-            confirmButton = { TextButton(onClick = { selectedSection = null }) { Text("OK") } },
-        )
-    }
-}
-
-@Composable
-private fun DestinationScreen(destination: AppDestination, modifier: Modifier = Modifier, onSectionClick: (String) -> Unit) {
-    val sections = when (destination.label) {
-        "Home" -> listOf("Telegram media", "Phone storage", "Recently opened", "Favorites")
-        "Gallery" -> listOf("All photos", "All videos", "Albums")
-        "Local Files" -> listOf("Images", "Videos", "Audio", "Documents", "Archives", "Downloads")
-        else -> listOf("Telegram account", "Storage and cache", "Video player", "About")
-    }
-    LazyColumn(modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(destination.title, style = MaterialTheme.typography.headlineMedium)
-                Text(destination.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        items(sections) { section ->
-            Card(
-                modifier = Modifier.fillMaxWidth().clickable { onSectionClick(section) },
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-            ) {
-                Text(section, modifier = Modifier.padding(20.dp), style = MaterialTheme.typography.titleMedium)
-            }
-        }
-    }
+@Composable private fun TelegramMediaGalleryApp() {
+ val context=LocalContext.current
+ val gateway= remember { NativeTdLibGateway() }
+ val folders= remember { TelegramFolderStore(context) }
+ val tdState by gateway.authorizationState.collectAsState()
+ val chats by gateway.chats.collectAsState()
+ val messages by gateway.chatMessages.collectAsState()
+ val scope= rememberCoroutineScope()
+ val missing=BuildConfig.TELEGRAM_API_ID<=0 || BuildConfig.TELEGRAM_API_HASH.isBlank()
+ val auth=if(missing) TelegramAuthState.Error("Telegram API ID / API Hash are not configured in GitHub Actions secrets.") else tdState
+ LaunchedEffect(missing) { if(!missing) gateway.initialize(TdLibParameters(
+  apiId=BuildConfig.TELEGRAM_API_ID, apiHash=BuildConfig.TELEGRAM_API_HASH,
+  databaseDirectory=context.getDir("tdlib",android.content.Context.MODE_PRIVATE).absolutePath,
+  filesDirectory=context.cacheDir.resolve("telegram-media-cache").absolutePath, useFileDatabase=false,
+  systemLanguageCode=java.util.Locale.getDefault().toLanguageTag(), deviceModel=android.os.Build.MODEL ?: "Android",
+  applicationVersion=BuildConfig.VERSION_NAME
+ )) }
+ var tab by rememberSaveable { mutableIntStateOf(0) }
+ var chat by remember { mutableStateOf<TelegramChat?>(null) }
+ var pending by remember { mutableStateOf<TelegramMessage?>(null) }
+ var folderDialog by remember { mutableStateOf(false) }
+ var folderName by remember { mutableStateOf("") }
+ var revision by remember { mutableIntStateOf(0) }
+ Scaffold(bottomBar={ NavigationBar {
+  NavigationBarItem(selected=tab==0,onClick={tab=0},icon={Icon(Icons.Default.Send,"Telegram")},label={Text("Telegram")})
+  NavigationBarItem(selected=tab==1,onClick={tab=1;chat=null},icon={Icon(Icons.Default.Folder,"Folder")},label={Text("Folder")})
+ }}) { padding ->
+  if(tab==1) key(revision) { TelegramFoldersScreen(folders,Modifier.padding(padding)){folderDialog=true} }
+  else if(auth==TelegramAuthState.Ready && chat!=null) TelegramChatDetailsScreen(
+   chatTitle=chat?.title.orEmpty(),messages=messages,onBack={chat=null},
+   onLoadMore={scope.launch{gateway.loadMoreMessages()}},
+   onDownloadMedia={id->scope.launch{gateway.downloadMedia(id)}},
+   onLongPressMedia={pending=it},gateway=gateway,modifier=Modifier.padding(padding)
+  )
+  else if(auth==TelegramAuthState.Ready) TelegramChatsScreen(chats,{scope.launch{gateway.loadMoreChats()}},{c->chat=c;scope.launch{gateway.openChat(c.id)}},Modifier.padding(padding))
+  else TelegramConnectionScreen(auth,{v->scope.launch{runCatching{gateway.setPhoneNumber(v)}}},{v->scope.launch{runCatching{gateway.checkAuthenticationCode(v)}}},{v->scope.launch{runCatching{gateway.checkAuthenticationPassword(v)}}},Modifier.padding(padding))
+ }
+ pending?.let { media ->
+  AlertDialog(onDismissRequest={pending=null},title={Text("Media options")},text={Text("Choose an action for this Telegram ${media.mediaType.lowercase()}.")},
+   confirmButton={TextButton(onClick={folders.addFavourite(media);revision++;pending=null}){Text("Favourite")}},
+   dismissButton={TextButton(onClick={folderDialog=true}){Text("Add to Folder")}})
+ }
+ if(folderDialog) AlertDialog(onDismissRequest={folderDialog=false;folderName=""},title={Text(if(pending==null)"Create folder" else "Add to folder")},
+  text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+   folders.folderNames().forEach { name->TextButton(onClick={pending?.let{folders.addToFolder(name,it)};revision++;pending=null;folderDialog=false}){Text("Add to $name")} }
+   OutlinedTextField(value=folderName,onValueChange={folderName=it},label={Text("New folder name")},singleLine=true)
+  }},
+  confirmButton={TextButton(enabled=folderName.isNotBlank(),onClick={folders.createFolder(folderName.trim());pending?.let{folders.addToFolder(folderName.trim(),it)};revision++;pending=null;folderDialog=false;folderName=""}){Text("Create & Add")}},
+  dismissButton={TextButton(onClick={folderDialog=false;pending=null;folderName=""}){Text("Cancel")}})
 }
