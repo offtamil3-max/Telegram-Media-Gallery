@@ -1,6 +1,7 @@
 package com.offtamil.telegrammediagallery.presentation.telegram
 
 import android.net.Uri
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -273,6 +274,7 @@ private fun FullscreenTelegramMediaViewer(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ZoomableTelegramImage(message: TelegramMessage) {
     var scale by remember(message.id) { mutableFloatStateOf(1f) }
