@@ -58,6 +58,7 @@ class TelegramFolderStore(context:Context){
  var selected by remember{mutableStateOf<String?>(null)}
  var revision by remember{mutableIntStateOf(0)}
  var openedMedia by remember{mutableStateOf<Long?>(null)}
+ val screenScope= rememberCoroutineScope()
  val downloaded by gateway.downloadedFiles.collectAsState()
  val names=remember(revision){listOf("Favourites")+store.folderNames()}
  val currentName=selected
@@ -82,7 +83,7 @@ class TelegramFolderStore(context:Context){
       Column {
        Box(Modifier.fillMaxWidth().height(112.dp).background(MaterialTheme.colorScheme.surfaceVariant).clickable{
         if(m.mediaType in listOf("Photo","Video","Animation","VideoNote")) openedMedia=m.id
-        else { m.fileId?.let{gateway.downloadMedia(it)};onOpenFile(m) }
+        else { m.fileId?.let{id->screenScope.launch{gateway.downloadMedia(id)}};onOpenFile(m) }
        },contentAlignment=Alignment.Center){
         val path=m.thumbnailPath?:m.localPath
         if(path!=null) AsyncImage(File(path),item.title,Modifier.fillMaxSize())
