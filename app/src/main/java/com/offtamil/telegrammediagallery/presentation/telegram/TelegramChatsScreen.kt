@@ -8,6 +8,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -35,8 +39,23 @@ fun TelegramChatsScreen(
     val filtered = remember(chats, query) {
         if (query.isBlank()) chats else chats.filter { it.title.contains(query, ignoreCase = true) }
     }
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(listState, chats.size, query) {
+        var requestedForCount = -1
+        snapshotFlow {
+            val info = listState.layoutInfo
+            info.totalItemsCount to (info.visibleItemsInfo.lastOrNull()?.index ?: -1)
+        }.distinctUntilChanged().collect { (total, last) ->
+            if (query.isBlank() && total > 0 && last >= total - 6 && requestedForCount != chats.size) {
+                requestedForCount = chats.size
+                onLoadMore()
+            }
+        }
+    }
 
     LazyColumn(
+        state = listState,
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -87,11 +106,6 @@ fun TelegramChatsScreen(
                         }
                     }
                 }
-            }
-        }
-        item {
-            OutlinedButton(onClick = onLoadMore, modifier = Modifier.fillMaxWidth()) {
-                Text("Load more chats")
             }
         }
     }
