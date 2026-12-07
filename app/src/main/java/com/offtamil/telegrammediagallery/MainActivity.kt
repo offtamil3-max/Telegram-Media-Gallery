@@ -45,8 +45,10 @@ import androidx.compose.ui.unit.dp
 import com.offtamil.telegrammediagallery.data.telegram.NativeTdLibGateway
 import com.offtamil.telegrammediagallery.data.telegram.TdLibParameters
 import com.offtamil.telegrammediagallery.domain.model.TelegramAuthState
+import com.offtamil.telegrammediagallery.domain.model.TelegramChat
 import com.offtamil.telegrammediagallery.presentation.telegram.TelegramConnectionScreen
 import com.offtamil.telegrammediagallery.presentation.telegram.TelegramChatsScreen
+import com.offtamil.telegrammediagallery.presentation.telegram.TelegramChatDetailsScreen
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 
@@ -79,6 +81,7 @@ private fun TelegramMediaGalleryApp() {
     val gateway = remember { NativeTdLibGateway() }
     val tdState by gateway.authorizationState.collectAsState()
     val telegramChats by gateway.chats.collectAsState()
+    val chatMessages by gateway.chatMessages.collectAsState()
     val scope = rememberCoroutineScope()
     val credentialsMissing = BuildConfig.TELEGRAM_API_ID <= 0 || BuildConfig.TELEGRAM_API_HASH.isBlank()
     val shownAuthState = if (credentialsMissing) {
@@ -103,6 +106,7 @@ private fun TelegramMediaGalleryApp() {
 
     var selectedIndex by rememberSaveable { mutableIntStateOf(0) }
     var selectedSection by remember { mutableStateOf<String?>(null) }
+    var selectedChat by remember { mutableStateOf<TelegramChat?>(null) }
     val destination = destinations[selectedIndex]
 
     Scaffold(bottomBar = {
@@ -117,10 +121,22 @@ private fun TelegramMediaGalleryApp() {
             }
         }
     }) { innerPadding ->
-        if (destination.label == "Telegram" && shownAuthState == TelegramAuthState.Ready) {
+        if (destination.label == "Telegram" && shownAuthState == TelegramAuthState.Ready && selectedChat != null) {
+            TelegramChatDetailsScreen(
+                chatTitle = selectedChat?.title.orEmpty(),
+                messages = chatMessages,
+                onBack = { selectedChat = null },
+                onLoadMore = { scope.launch { gateway.loadMoreMessages() } },
+                modifier = Modifier.padding(innerPadding),
+            )
+        } else if (destination.label == "Telegram" && shownAuthState == TelegramAuthState.Ready) {
             TelegramChatsScreen(
                 chats = telegramChats,
                 onLoadMore = { scope.launch { gateway.loadMoreChats() } },
+                onChatClick = { chat ->
+                    selectedChat = chat
+                    scope.launch { gateway.openChat(chat.id) }
+                },
                 modifier = Modifier.padding(innerPadding),
             )
         } else if (destination.label == "Telegram") {
