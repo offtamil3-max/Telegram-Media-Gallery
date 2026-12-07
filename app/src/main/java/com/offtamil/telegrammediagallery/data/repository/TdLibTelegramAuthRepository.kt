@@ -7,6 +7,7 @@ import com.offtamil.telegrammediagallery.data.telegram.TdLibParameters
 import com.offtamil.telegrammediagallery.domain.model.TelegramAuthState
 import com.offtamil.telegrammediagallery.domain.repository.TelegramAuthRepository
 import java.util.Locale
+import java.io.File
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -28,7 +29,12 @@ class TdLibTelegramAuthRepository(
         require(apiHash.isNotBlank()) { "Telegram API hash is not configured." }
 
         val databaseDirectory = context.getDir("tdlib", Context.MODE_PRIVATE).absolutePath
-        val filesDirectory = context.getDir("tdlib_files", Context.MODE_PRIVATE).absolutePath
+        // Media downloads live in cache, separate from the persistent TDLib account database.
+        // Clear leftovers from a previous app session before starting a fresh temporary cache.
+        val temporaryMediaDirectory = File(context.cacheDir, "telegram_media_temp")
+        temporaryMediaDirectory.deleteRecursively()
+        temporaryMediaDirectory.mkdirs()
+        val filesDirectory = temporaryMediaDirectory.absolutePath
 
         gateway.initialize(
             TdLibParameters(
@@ -38,7 +44,7 @@ class TdLibTelegramAuthRepository(
                 filesDirectory = filesDirectory,
                 systemLanguageCode = Locale.getDefault().toLanguageTag(),
                 deviceModel = Build.MODEL ?: "Android device",
-                applicationVersion = "0.1.0",
+                applicationVersion = "1.3.0",
             ),
         )
     }
