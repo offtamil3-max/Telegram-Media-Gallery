@@ -18,6 +18,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,6 +54,9 @@ import java.util.Date
  val filters=listOf("All","Photo","Video","Audio","Document","Animation","VoiceNote")
  var filter by remember{mutableStateOf("All")}
  var selected by remember{mutableStateOf<Long?>(null)}
+ var menuExpanded by remember{mutableStateOf(false)}
+ val historyLoading by gateway.messageHistoryLoading.collectAsState()
+ val historyError by gateway.messageHistoryError.collectAsState()
  val filtered=remember(messages,filter){if(filter=="All")messages else messages.filter{it.mediaType.contains(filter,true)}}
  val visual=remember(filtered){filtered.filter{it.mediaType in listOf("Photo","Video","Animation","VideoNote")}}
  val other=remember(filtered){filtered.filterNot{it in visual}}
@@ -71,14 +76,23 @@ import java.util.Date
  }
  Column(modifier.fillMaxSize()){
   Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-   TextButton(onClick=onBack,contentPadding=PaddingValues(0.dp)){Text("‹ Back to chats")}
+   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
+    TextButton(onClick=onBack,contentPadding=PaddingValues(0.dp)){Text("‹ Back to chats")}
+    Box { IconButton(onClick={menuExpanded=true}){Icon(Icons.Default.MoreVert,"More options")}; DropdownMenu(expanded=menuExpanded,onDismissRequest={menuExpanded=false}){DropdownMenuItem(text={Text("Refresh")},onClick={menuExpanded=false;scopeRefresh(gateway)})} }
+   }
    Text(chatTitle,style=MaterialTheme.typography.headlineSmall)
    Text("${messages.size} recent messages loaded",style=MaterialTheme.typography.bodySmall)
   }
   Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
    filters.forEach{FilterChip(selected=filter==it,onClick={filter=it},label={Text(it)})}
   }
-  if(filtered.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){Text(if(messages.isEmpty())"Loading messages…" else "No matching messages.")}
+  if(filtered.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){
+   Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)){
+    if(historyLoading){CircularProgressIndicator();Text("Loading files from Telegram…")}
+    else if(historyError!=null){Text("Could not load files: $historyError");Button(onClick={scopeRefresh(gateway)}){Text("Try again")}}
+    else Text(if(messages.isEmpty())"No files found in this chat." else "No matching messages.")
+   }
+  }
   else if(filter in listOf("All","Photo","Video","Animation","VideoNote")) LazyVerticalGrid(GridCells.Fixed(3),Modifier.weight(1f).fillMaxWidth(),state=gridState,contentPadding=PaddingValues(3.dp),horizontalArrangement=Arrangement.spacedBy(3.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
    items(visual,key={it.id}){m->MediaGridTile(m,{selected=m.id;if(m.mediaType!="Video"&&m.mediaType!="VideoNote")m.fileId?.let(onDownloadMedia)},{onLongPressMedia(m)})}
   } else LazyColumn(state=listState,modifier=Modifier.weight(1f),contentPadding=PaddingValues(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -87,6 +101,7 @@ import java.util.Date
     if(m.fileId!=null)OutlinedButton(onClick={onDownloadMedia(m.fileId)}){Text(if(m.localPath==null)"Download" else "Open")}
    }}}
   }
+  if(historyLoading && messages.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(8.dp),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp);Text(" Loading more…",style=MaterialTheme.typography.labelSmall)}
  }
  selected?.let{id->val start=visual.indexOfFirst{it.id==id}.coerceAtLeast(0);FullscreenTelegramMediaViewer(visual,start,onDownloadMedia,gateway){selected=null}}
 }
@@ -136,4 +151,10 @@ import java.util.Date
  LaunchedEffect(player,active){if(active)player.play()else player.pause()}
  DisposableEffect(player,server){onDispose{player.release();server.close();m.fileId?.let(gateway::deleteTemporaryMedia)}}
  AndroidView(factory={PlayerView(it).apply{this.player=player;useController=true}},update={it.player=player},modifier=Modifier.fillMaxSize())
+}
+
+
+@Composable
+fun FolderMediaViewerBridge(items:List<TelegramMessage>,initialPage:Int,gateway:NativeTdLibGateway,onShare:(TelegramMessage)->Unit,onDismiss:()->Unit){
+ FullscreenTelegramMediaViewer(items,initialPage,{id->gateway.downloadMedia(id)},gateway,onDismiss)
 }
