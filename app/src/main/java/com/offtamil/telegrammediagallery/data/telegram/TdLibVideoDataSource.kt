@@ -16,6 +16,8 @@ class TdLibVideoDataSource(
     private var position = 0L
     private var endPosition = C.LENGTH_UNSET
     private var randomAccessFile: RandomAccessFile? = null
+    private var cachedWindowStart = -1L
+    private var cachedWindowEnd = -1L
     private var opened = false
 
     override fun open(dataSpec: DataSpec): Long {
@@ -38,12 +40,17 @@ class TdLibVideoDataSource(
         val rangeSize = 512L * 1024L
         val remaining = if (endPosition == C.LENGTH_UNSET) rangeSize else endPosition - position
         val requested = minOf(rangeSize, remaining).coerceAtLeast(1L)
-        val file = gateway.downloadMediaRangeBlocking(fileId, position, requested)
-            ?: throw java.io.IOException("Unable to load the next Telegram video segment")
-        if (randomAccessFile == null) randomAccessFile = RandomAccessFile(file, "r")
+        if (randomAccessFile == null || position < cachedWindowStart || position >= cachedWindowEnd) {
+            val file = gateway.downloadMediaRangeBlocking(fileId, position, requested)
+                ?: throw java.io.IOException("Unable to load the next Telegram video segment")
+            randomAccessFile?.close()
+            randomAccessFile = RandomAccessFile(file, "r")
+            cachedWindowStart = position
+            cachedWindowEnd = position + requested
+        }
         val raf = randomAccessFile ?: throw java.io.IOException("Telegram video cache is unavailable")
         raf.seek(position)
-        val count = raf.read(buffer, offset, minOf(length.toLong(), requested).toInt())
+        val count = raf.read(buffer, offset, minOf(length.toLong(), cachedWindowEnd - position).toInt())
         if (count <= 0) throw java.io.IOException("Telegram video segment is not ready")
         position += count
         bytesTransferred(count)
@@ -57,6 +64,8 @@ class TdLibVideoDataSource(
             randomAccessFile?.close()
         } finally {
             randomAccessFile = null
+            cachedWindowStart = -1L
+            cachedWindowEnd = -1L
             if (opened) transferEnded()
             opened = false
             uri = null
