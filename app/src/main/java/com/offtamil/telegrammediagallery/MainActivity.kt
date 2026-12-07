@@ -132,6 +132,7 @@ private fun TelegramMediaGalleryApp() {
                 onBack = { selectedChat = null },
                 onLoadMore = { scope.launch { gateway.loadMoreMessages() } },
                 onDownloadMedia = { fileId -> scope.launch { gateway.downloadMedia(fileId) } },
+                gateway = gateway,
                 modifier = Modifier.padding(innerPadding),
             )
         } else if (destination.label == "Telegram" && shownAuthState == TelegramAuthState.Ready) {
