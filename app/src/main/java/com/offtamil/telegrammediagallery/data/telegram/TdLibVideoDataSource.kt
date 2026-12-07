@@ -31,14 +31,14 @@ class TdLibVideoDataSource(
         opened = true
         transferInitializing(dataSpec)
         transferStarted(dataSpec)
-        return if (endPosition == C.LENGTH_UNSET.toLong()) C.LENGTH_UNSET else endPosition - position
+        return if (endPosition == C.LENGTH_UNSET.toLong()) C.LENGTH_UNSET.toLong() else endPosition - position
     }
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
         if (length == 0) return 0
-        if (endPosition != C.LENGTH_UNSET && position >= endPosition) return C.RESULT_END_OF_INPUT
+        if (endPosition != C.LENGTH_UNSET.toLong() && position >= endPosition) return C.RESULT_END_OF_INPUT
         val rangeSize = 512L * 1024L
-        val remaining = if (endPosition == C.LENGTH_UNSET) rangeSize else endPosition - position
+        val remaining = if (endPosition == C.LENGTH_UNSET.toLong()) rangeSize else endPosition - position
         val requested = minOf(rangeSize, remaining).coerceAtLeast(1L)
         if (randomAccessFile == null || position < cachedWindowStart || position >= cachedWindowEnd) {
             val file = gateway.downloadMediaRangeBlocking(fileId, position, requested)
