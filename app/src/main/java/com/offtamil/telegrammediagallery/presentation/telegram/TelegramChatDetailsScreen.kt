@@ -48,6 +48,7 @@ import com.offtamil.telegrammediagallery.domain.model.TelegramMessage
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable fun TelegramChatDetailsScreen(chatTitle:String,messages:List<TelegramMessage>,onBack:()->Unit,onLoadMore:()->Unit,onDownloadMedia:(Int)->Unit,onLongPressMedia:(TelegramMessage)->Unit,gateway:NativeTdLibGateway,modifier:Modifier=Modifier) {
@@ -57,6 +58,7 @@ import java.util.Date
  var menuExpanded by remember{mutableStateOf(false)}
  val historyLoading by gateway.messageHistoryLoading.collectAsState()
  val historyError by gateway.messageHistoryError.collectAsState()
+ val screenScope= rememberCoroutineScope()
  val filtered=remember(messages,filter){if(filter=="All")messages else messages.filter{it.mediaType.contains(filter,true)}}
  val visual=remember(filtered){filtered.filter{it.mediaType in listOf("Photo","Video","Animation","VideoNote")}}
  val other=remember(filtered){filtered.filterNot{it in visual}}
@@ -78,7 +80,7 @@ import java.util.Date
   Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
     TextButton(onClick=onBack,contentPadding=PaddingValues(0.dp)){Text("‹ Back to chats")}
-    Box { IconButton(onClick={menuExpanded=true}){Icon(Icons.Default.MoreVert,"More options")}; DropdownMenu(expanded=menuExpanded,onDismissRequest={menuExpanded=false}){DropdownMenuItem(text={Text("Refresh")},onClick={menuExpanded=false;scopeRefresh(gateway)})} }
+    Box { IconButton(onClick={menuExpanded=true}){Icon(Icons.Default.MoreVert,"More options")}; DropdownMenu(expanded=menuExpanded,onDismissRequest={menuExpanded=false}){DropdownMenuItem(text={Text("Refresh")},onClick={menuExpanded=false;screenScope.launch{gateway.refreshActiveChat()}})} }
    }
    Text(chatTitle,style=MaterialTheme.typography.headlineSmall)
    Text("${messages.size} recent messages loaded",style=MaterialTheme.typography.bodySmall)
@@ -89,7 +91,7 @@ import java.util.Date
   if(filtered.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){
    Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)){
     if(historyLoading){CircularProgressIndicator();Text("Loading files from Telegram…")}
-    else if(historyError!=null){Text("Could not load files: $historyError");Button(onClick={scopeRefresh(gateway)}){Text("Try again")}}
+    else if(historyError!=null){Text("Could not load files: $historyError");Button(onClick={screenScope.launch{gateway.refreshActiveChat()}}){Text("Try again")}}
     else Text(if(messages.isEmpty())"No files found in this chat." else "No matching messages.")
    }
   }
