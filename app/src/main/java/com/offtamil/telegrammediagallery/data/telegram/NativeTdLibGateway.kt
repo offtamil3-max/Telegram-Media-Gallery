@@ -154,6 +154,7 @@ class NativeTdLibGateway : TdLibGateway {
                 if (mapped.isNotEmpty()) {
                     val existing = mutableChatMessages.value.associateBy { it.id }
                     val combined = (existing.values + mapped).distinctBy { it.id }
+                        .map(::restoreCachedFilePaths)
                         .sortedByDescending { it.dateUnix }
                     mutableChatMessages.value = combined
                     // Fetch small Telegram thumbnails in the background so the
@@ -167,7 +168,7 @@ class NativeTdLibGateway : TdLibGateway {
 
     private fun appendMessage(message: TdApi.Message) {
         if (message.chatId != mutableActiveChatId.value) return
-        val mapped = toTelegramMessage(message)
+        val mapped = restoreCachedFilePaths(toTelegramMessage(message))
         mutableChatMessages.value = (listOf(mapped) + mutableChatMessages.value)
             .distinctBy { it.id }
             .sortedByDescending { it.dateUnix }
@@ -255,19 +256,37 @@ class NativeTdLibGateway : TdLibGateway {
         )
     }
 
+    // A file can finish downloading before its message is inserted into the UI list.
+    // Restore paths from the TDLib file cache when that message arrives later.
+    private fun restoreCachedFilePaths(message: TelegramMessage): TelegramMessage {
+        val cache = mutableDownloadedFiles.value
+        return message.copy(
+            localPath = message.fileId?.let(cache::get) ?: message.localPath,
+            thumbnailPath = message.thumbnailFileId?.let(cache::get) ?: message.thumbnailPath,
+        )
+    }
+
     override suspend fun downloadMedia(fileId: Int) {
-        if (fileId > 0) send(TdApi.DownloadFile(fileId, 32, 0L, 0L, false))
+        if (fileId <= 0 || mutableDownloadedFiles.value.containsKey(fileId)) return
+        if (requestedMediaFiles.add(fileId)) {
+            send(TdApi.DownloadFile(fileId, 32, 0L, 0L, false)) { result ->
+                if (result is TdApi.Error) requestedMediaFiles.remove(fileId)
+            }
+        }
     }
 
     private fun downloadThumbnail(fileId: Int) {
-        if (fileId > 0 && !mutableDownloadedFiles.value.containsKey(fileId)) {
-            send(TdApi.DownloadFile(fileId, 16, 0L, 0L, false))
+        if (fileId > 0 && !mutableDownloadedFiles.value.containsKey(fileId) && requestedMediaFiles.add(fileId)) {
+            send(TdApi.DownloadFile(fileId, 16, 0L, 0L, false)) { result ->
+                if (result is TdApi.Error) requestedMediaFiles.remove(fileId)
+            }
         }
     }
 
     private fun publishDownloadedFile(file: TdApi.File) {
         if (!file.local.isDownloadingCompleted || file.local.path.isBlank()) return
         mutableDownloadedFiles.value = mutableDownloadedFiles.value + (file.id to file.local.path)
+        requestedMediaFiles.remove(file.id)
         mutableChatMessages.value = mutableChatMessages.value.map { message ->
             when {
                 message.fileId == file.id -> message.copy(localPath = file.local.path)
