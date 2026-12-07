@@ -77,6 +77,9 @@ fun TelegramChatDetailsScreen(
         filtered.filter { it.mediaType == "Photo" || it.mediaType == "Video" || it.mediaType == "Animation" || it.mediaType == "VideoNote" }
     }
     val listMedia = remember(filtered) { filtered.filterNot { it in visualMedia } }
+    val galleryItems = remember(filtered, selectedFilter) {
+        if (selectedFilter == "All") visualMedia else filtered
+    }
 
     Column(modifier = modifier.fillMaxSize()) {
         Column(
@@ -121,7 +124,7 @@ fun TelegramChatDetailsScreen(
                 items(galleryItems, key = { it.id }) { message ->
                     MediaGridTile(
                         message = message,
-                        onOpen = { if (message.localPath != null && message.mediaType in listOf("Photo", "Video", "Animation", "VideoNote")) selectedMedia = message },
+                        onOpen = { if (message.localPath != null) selectedMedia = message else message.fileId?.let(onDownloadMedia) },
                         onDownload = { message.fileId?.let(onDownloadMedia) },
                     )
                 }
