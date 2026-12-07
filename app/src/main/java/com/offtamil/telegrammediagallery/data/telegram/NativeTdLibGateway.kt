@@ -288,38 +288,31 @@ class NativeTdLibGateway : TdLibGateway {
             val activeClient = client ?: return@synchronized null
             if (fileId <= 0 || offset < 0L || limit <= 0L) return@synchronized null
 
-            val requiredEnd = offset + limit
-            var requestError: String? = null
+            // TDLib's downloadedPrefixSize is relative to local.downloadOffset,
+            // not an absolute file position. synchronous=true returns only after
+            // this requested range has completed or failed.
+            val latch = java.util.concurrent.CountDownLatch(1)
+            val response = java.util.concurrent.atomic.AtomicReference<TdApi.Object?>()
             activeClient.send(TdApi.DownloadFile(fileId, 32, offset, limit, true)) { result ->
-                synchronized(fileProgressLock) {
-                    when (result) {
-                        is TdApi.File -> latestTdFiles[fileId] = result
-                        is TdApi.Error -> requestError = result.message
-                    }
-                    fileProgressLock.notifyAll()
-                }
+                response.set(result)
+                latch.countDown()
             }
 
-            val deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(120)
-            synchronized(fileProgressLock) {
-                while (true) {
-                    requestError?.let { return@synchronized null }
-                    val file = latestTdFiles[fileId]
-                    if (file != null && file.local.path.isNotBlank()) {
-                        val localFile = java.io.File(file.local.path)
-                        val rangeReady = file.local.isDownloadingCompleted ||
-                            file.local.downloadedPrefixSize >= requiredEnd
-                        if (rangeReady && localFile.exists() && localFile.length() >= requiredEnd) {
-                            return@synchronized localFile
-                        }
-                    }
-                    val remaining = deadline - System.nanoTime()
-                    if (remaining <= 0L) return@synchronized null
-                    val waitMillis = (remaining / 1_000_000L).coerceAtLeast(1L)
-                    fileProgressLock.wait(waitMillis)
-                }
-                @Suppress("UNREACHABLE_CODE") null
+            if (!latch.await(120, java.util.concurrent.TimeUnit.SECONDS)) {
+                return@synchronized null
             }
+
+            val result = response.get()
+            if (result !is TdApi.File) return@synchronized null
+            latestTdFiles[fileId] = result
+            val local = result.local
+            val path = local.path.takeIf { it.isNotBlank() } ?: return@synchronized null
+            val localFile = java.io.File(path)
+            val requiredEnd = offset + limit
+            val prefixReady = local.isDownloadingCompleted ||
+                (local.downloadOffset == offset && local.downloadedPrefixSize >= limit)
+            val bytesPresent = localFile.exists() && localFile.length() >= requiredEnd
+            if (prefixReady && bytesPresent) localFile else null
         }
 
     override fun deleteTemporaryMedia(fileId: Int) {
