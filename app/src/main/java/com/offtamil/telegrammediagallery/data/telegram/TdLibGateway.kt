@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 interface TdLibGateway {
     val authorizationState: StateFlow<TelegramAuthState>
     val chatMessages: StateFlow<List<TelegramMessage>>
+    val downloadedFiles: StateFlow<Map<Int, String>>
     val activeChatId: StateFlow<Long?>
     val chats: StateFlow<List<TelegramChat>>
     suspend fun initialize(parameters: TdLibParameters)
@@ -16,6 +17,7 @@ interface TdLibGateway {
     suspend fun checkAuthenticationCode(code: String)
     suspend fun checkAuthenticationPassword(password: String)
     suspend fun openChat(chatId: Long, limit: Int = 50)
+    suspend fun downloadMedia(fileId: Int)
     suspend fun loadMoreMessages(limit: Int = 50)
     suspend fun loadMoreChats(limit: Int = 100)
     suspend fun close()
