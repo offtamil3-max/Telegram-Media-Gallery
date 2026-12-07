@@ -162,7 +162,7 @@ private fun TelegramMediaPlaybackDialog(message: TelegramMessage, onDismiss: () 
                 )
             } else {
                 AndroidView(
-                    factory = { viewContext -> PlayerView(viewContext).apply { player = player } },
+                    factory = { viewContext -> PlayerView(viewContext).apply { this.player = player } },
                     update = { it.player = player },
                     modifier = Modifier.fillMaxWidth(),
                 )
