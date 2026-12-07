@@ -181,6 +181,7 @@ class NativeTdLibGateway : TdLibGateway {
         var thumbnailFileId: Int? = null
         var mimeType: String? = null
         var fileName: String? = null
+        var fileSizeBytes = 0L
         val type = when (content) {
             is TdApi.MessagePhoto -> {
                 val sizes = content.photo.sizes
@@ -192,6 +193,7 @@ class NativeTdLibGateway : TdLibGateway {
             }
             is TdApi.MessageVideo -> {
                 fullFileId = content.video.video.id
+                fileSizeBytes = content.video.video.size
                 thumbnailFileId = content.video.thumbnail?.file?.id
                 mimeType = content.video.mimeType
                 fileName = content.video.fileName.ifBlank { "video" }
@@ -211,6 +213,7 @@ class NativeTdLibGateway : TdLibGateway {
             }
             is TdApi.MessageAnimation -> {
                 fullFileId = content.animation.animation.id
+                fileSizeBytes = content.animation.animation.size
                 thumbnailFileId = content.animation.thumbnail?.file?.id
                 mimeType = content.animation.mimeType
                 fileName = content.animation.fileName.ifBlank { "animation" }
@@ -224,6 +227,7 @@ class NativeTdLibGateway : TdLibGateway {
             }
             is TdApi.MessageVideoNote -> {
                 fullFileId = content.videoNote.video.id
+                fileSizeBytes = content.videoNote.video.size
                 thumbnailFileId = content.videoNote.thumbnail?.file?.id
                 mimeType = "video/mp4"
                 fileName = "video-message"
@@ -253,6 +257,7 @@ class NativeTdLibGateway : TdLibGateway {
             thumbnailFileId = thumbnailFileId,
             fileName = fileName,
             mimeType = mimeType,
+            fileSizeBytes = fileSizeBytes,
         )
     }
 
@@ -275,6 +280,24 @@ class NativeTdLibGateway : TdLibGateway {
         }
     }
 
+    override fun downloadMediaRangeBlocking(fileId: Int, offset: Long, limit: Long): java.io.File? =
+        synchronized(mediaRangeLock) {
+            val activeClient = client ?: return@synchronized null
+            if (fileId <= 0 || offset < 0L || limit <= 0L) return@synchronized null
+            val latch = java.util.concurrent.CountDownLatch(1)
+            var downloaded: TdApi.File? = null
+            activeClient.send(TdApi.DownloadFile(fileId, 32, offset, limit, true)) { result ->
+                if (result is TdApi.File) downloaded = result
+                latch.countDown()
+            }
+            if (!latch.await(120, java.util.concurrent.TimeUnit.SECONDS)) return@synchronized null
+            val path = downloaded?.local?.path?.takeIf { it.isNotBlank() } ?: return@synchronized null
+            java.io.File(path).takeIf { it.exists() && it.length() > 0L }
+        }
+
+    override fun deleteTemporaryMedia(fileId: Int) {
+        if (fileId > 0) client?.send(TdApi.DeleteFile(fileId)) { }
+    }
     private fun downloadThumbnail(fileId: Int) {
         if (fileId > 0 && !mutableDownloadedFiles.value.containsKey(fileId) && requestedMediaFiles.add(fileId)) {
             send(TdApi.DownloadFile(fileId, 16, 0L, 0L, false)) { result ->
