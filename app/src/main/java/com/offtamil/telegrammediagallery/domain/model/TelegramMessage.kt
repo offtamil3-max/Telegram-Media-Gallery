@@ -12,4 +12,5 @@ data class TelegramMessage(
     val mimeType: String? = null,
     val localPath: String? = null,
     val thumbnailPath: String? = null,
+    val fileSizeBytes: Long = 0L,
 )
