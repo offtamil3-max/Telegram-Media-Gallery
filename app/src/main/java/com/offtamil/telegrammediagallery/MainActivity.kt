@@ -1,6 +1,7 @@
 package com.offtamil.telegrammediagallery
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -56,6 +57,9 @@ class MainActivity : ComponentActivity() {
  var pending by remember { mutableStateOf<TelegramMessage?>(null) }
  var folderDialog by remember { mutableStateOf(false) }
  var folderName by remember { mutableStateOf("") }
+ BackHandler(enabled=chat!=null || tab!=0 || pending!=null || folderDialog){
+  when { folderDialog->{folderDialog=false;folderName=""} pending!=null->pending=null chat!=null->chat=null tab!=0->tab=0 }
+ }
  var revision by remember { mutableIntStateOf(0) }
  Scaffold(bottomBar={ NavigationBar {
   NavigationBarItem(selected=tab==0,onClick={tab=0},icon={Icon(Icons.Default.Send,"Telegram")},label={Text("Telegram")})
