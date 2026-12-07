@@ -82,6 +82,7 @@ private fun TelegramMediaGalleryApp() {
     val tdState by gateway.authorizationState.collectAsState()
     val telegramChats by gateway.chats.collectAsState()
     val chatMessages by gateway.chatMessages.collectAsState()
+    val downloadedFiles by gateway.downloadedFiles.collectAsState()
     val scope = rememberCoroutineScope()
     val credentialsMissing = BuildConfig.TELEGRAM_API_ID <= 0 || BuildConfig.TELEGRAM_API_HASH.isBlank()
     val shownAuthState = if (credentialsMissing) {
@@ -127,6 +128,7 @@ private fun TelegramMediaGalleryApp() {
                 messages = chatMessages,
                 onBack = { selectedChat = null },
                 onLoadMore = { scope.launch { gateway.loadMoreMessages() } },
+                onDownloadMedia = { fileId -> scope.launch { gateway.downloadMedia(fileId) } },
                 modifier = Modifier.padding(innerPadding),
             )
         } else if (destination.label == "Telegram" && shownAuthState == TelegramAuthState.Ready) {
