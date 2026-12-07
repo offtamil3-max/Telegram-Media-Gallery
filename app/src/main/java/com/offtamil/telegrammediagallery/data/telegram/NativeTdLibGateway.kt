@@ -25,6 +25,11 @@ class NativeTdLibGateway : TdLibGateway {
     override val chats: StateFlow<List<TelegramChat>> = mutableChats
     private val mutableChatMessages = MutableStateFlow<List<TelegramMessage>>(emptyList())
     override val chatMessages: StateFlow<List<TelegramMessage>> = mutableChatMessages
+    private val mutableMessageHistoryLoading = MutableStateFlow(false)
+    val messageHistoryLoading: StateFlow<Boolean> = mutableMessageHistoryLoading
+    private val mutableMessageHistoryError = MutableStateFlow<String?>(null)
+    val messageHistoryError: StateFlow<String?> = mutableMessageHistoryError
+    @Volatile private var historyRequestInFlight = false
     private val mutableActiveChatId = MutableStateFlow<Long?>(null)
     override val activeChatId: StateFlow<Long?> = mutableActiveChatId
     private val mutableDownloadedFiles = MutableStateFlow<Map<Int, String>>(emptyMap())
@@ -141,30 +146,47 @@ class NativeTdLibGateway : TdLibGateway {
         mutableActiveChatId.value = chatId
         mutableChatMessages.value = emptyList()
         oldestLoadedMessageId = 0L
+        mutableMessageHistoryError.value = null
         requestChatHistory(chatId, 0L, limit)
+    }
+
+    suspend fun refreshActiveChat() {
+        val chatId = mutableActiveChatId.value ?: return
+        mutableChatMessages.value = emptyList()
+        oldestLoadedMessageId = 0L
+        mutableMessageHistoryError.value = null
+        requestChatHistory(chatId, 0L, 50)
     }
 
     override suspend fun loadMoreMessages(limit: Int) {
         val chatId = mutableActiveChatId.value ?: return
-        if (oldestLoadedMessageId == 0L) return
+        if (oldestLoadedMessageId == 0L || historyRequestInFlight) return
         requestChatHistory(chatId, oldestLoadedMessageId, limit)
     }
 
     private fun requestChatHistory(chatId: Long, fromMessageId: Long, limit: Int) {
+        if (historyRequestInFlight) return
+        historyRequestInFlight = true
+        mutableMessageHistoryLoading.value = true
+        mutableMessageHistoryError.value = null
         send(TdApi.GetChatHistory(chatId, fromMessageId, 0, limit.coerceIn(1, 100), false)) { result ->
-            if (result is TdApi.Messages) {
-                val mapped = result.messages.map { message -> toTelegramMessage(message) }
-                if (mapped.isNotEmpty()) {
+            try {
+                if (result is TdApi.Messages) {
+                    val mapped = result.messages.map { message -> toTelegramMessage(message) }
                     val existing = mutableChatMessages.value.associateBy { it.id }
                     val combined = (existing.values + mapped).distinctBy { it.id }
                         .map(::restoreCachedFilePaths)
                         .sortedByDescending { it.dateUnix }
                     mutableChatMessages.value = combined
-                    // Fetch small Telegram thumbnails in the background so the
-                    // gallery grid fills itself without requiring a tap.
                     combined.forEach { it.thumbnailFileId?.let(::downloadThumbnail) }
-                    oldestLoadedMessageId = combined.minOfOrNull { it.id } ?: 0L
+                    if (mapped.isNotEmpty()) oldestLoadedMessageId = combined.minOfOrNull { it.id } ?: 0L
+                    else if (combined.isEmpty()) oldestLoadedMessageId = 0L
+                } else if (result is TdApi.Error) {
+                    mutableMessageHistoryError.value = result.message
                 }
+            } finally {
+                historyRequestInFlight = false
+                mutableMessageHistoryLoading.value = false
             }
         }
     }
