@@ -31,6 +31,7 @@ class NativeTdLibGateway : TdLibGateway {
     override val downloadedFiles: StateFlow<Map<Int, String>> = mutableDownloadedFiles
     @Volatile private var oldestLoadedMessageId: Long = 0L
     private val chatCache = java.util.concurrent.ConcurrentHashMap<Long, TdApi.Chat>()
+    private val requestedMediaFiles = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()
     @Volatile private var initialChatLoadRequested = false
 
     @Volatile
