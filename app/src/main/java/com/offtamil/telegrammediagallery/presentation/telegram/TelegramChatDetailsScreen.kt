@@ -158,5 +158,6 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun FolderMediaViewerBridge(items:List<TelegramMessage>,initialPage:Int,gateway:NativeTdLibGateway,onShare:(TelegramMessage)->Unit,onDismiss:()->Unit){
- FullscreenTelegramMediaViewer(items,initialPage,{id->gateway.downloadMedia(id)},gateway,onDismiss)
+ val scope= rememberCoroutineScope()
+ FullscreenTelegramMediaViewer(items,initialPage,{id->scope.launch{gateway.downloadMedia(id)}},gateway,onDismiss)
 }
