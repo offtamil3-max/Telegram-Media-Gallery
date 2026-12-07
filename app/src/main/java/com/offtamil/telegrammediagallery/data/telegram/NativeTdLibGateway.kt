@@ -155,6 +155,9 @@ class NativeTdLibGateway : TdLibGateway {
                     val combined = (existing.values + mapped).distinctBy { it.id }
                         .sortedByDescending { it.dateUnix }
                     mutableChatMessages.value = combined
+                    // Fetch small Telegram thumbnails in the background so the
+                    // gallery grid fills itself without requiring a tap.
+                    combined.forEach { it.thumbnailFileId?.let(::downloadThumbnail) }
                     oldestLoadedMessageId = combined.minOfOrNull { it.id } ?: 0L
                 }
             }
@@ -167,28 +170,63 @@ class NativeTdLibGateway : TdLibGateway {
         mutableChatMessages.value = (listOf(mapped) + mutableChatMessages.value)
             .distinctBy { it.id }
             .sortedByDescending { it.dateUnix }
+        mapped.thumbnailFileId?.let(::downloadThumbnail)
     }
 
     private fun toTelegramMessage(message: TdApi.Message): TelegramMessage {
         val content = message.content
-        val metadata = when (content) {
-            is TdApi.MessagePhoto -> Triple(content.photo.sizes.maxByOrNull { it.width * it.height }?.photo?.id, "image/*", "Photo")
-            is TdApi.MessageVideo -> Triple(content.video.video.id, content.video.mimeType, content.video.fileName.ifBlank { "video" })
-            is TdApi.MessageDocument -> Triple(content.document.document.id, content.document.mimeType, content.document.fileName.ifBlank { "document" })
-            is TdApi.MessageAudio -> Triple(content.audio.audio.id, content.audio.mimeType, content.audio.fileName.ifBlank { "audio" })
-            is TdApi.MessageAnimation -> Triple(content.animation.animation.id, content.animation.mimeType, content.animation.fileName.ifBlank { "animation" })
-            is TdApi.MessageVoiceNote -> Triple(content.voiceNote.voice.id, content.voiceNote.mimeType, "voice-message")
-            is TdApi.MessageVideoNote -> Triple(content.videoNote.video.id, "video/mp4", "video-message")
-            else -> Triple(null, null, null)
-        }
+        var fullFileId: Int? = null
+        var thumbnailFileId: Int? = null
+        var mimeType: String? = null
+        var fileName: String? = null
         val type = when (content) {
-            is TdApi.MessagePhoto -> "Photo"
-            is TdApi.MessageVideo -> "Video"
-            is TdApi.MessageDocument -> "Document"
-            is TdApi.MessageAudio -> "Audio"
-            is TdApi.MessageAnimation -> "Animation"
-            is TdApi.MessageVoiceNote -> "VoiceNote"
-            is TdApi.MessageVideoNote -> "VideoNote"
+            is TdApi.MessagePhoto -> {
+                val sizes = content.photo.sizes
+                fullFileId = sizes.maxByOrNull { it.width.toLong() * it.height }?.photo?.id
+                thumbnailFileId = sizes.minByOrNull { it.width.toLong() * it.height }?.photo?.id
+                mimeType = "image/*"
+                fileName = "photo"
+                "Photo"
+            }
+            is TdApi.MessageVideo -> {
+                fullFileId = content.video.video.id
+                thumbnailFileId = content.video.thumbnail?.file?.id
+                mimeType = content.video.mimeType
+                fileName = content.video.fileName.ifBlank { "video" }
+                "Video"
+            }
+            is TdApi.MessageDocument -> {
+                fullFileId = content.document.document.id
+                mimeType = content.document.mimeType
+                fileName = content.document.fileName.ifBlank { "document" }
+                "Document"
+            }
+            is TdApi.MessageAudio -> {
+                fullFileId = content.audio.audio.id
+                mimeType = content.audio.mimeType
+                fileName = content.audio.fileName.ifBlank { "audio" }
+                "Audio"
+            }
+            is TdApi.MessageAnimation -> {
+                fullFileId = content.animation.animation.id
+                thumbnailFileId = content.animation.thumbnail?.file?.id
+                mimeType = content.animation.mimeType
+                fileName = content.animation.fileName.ifBlank { "animation" }
+                "Animation"
+            }
+            is TdApi.MessageVoiceNote -> {
+                fullFileId = content.voiceNote.voice.id
+                mimeType = content.voiceNote.mimeType
+                fileName = "voice-message"
+                "VoiceNote"
+            }
+            is TdApi.MessageVideoNote -> {
+                fullFileId = content.videoNote.video.id
+                thumbnailFileId = content.videoNote.thumbnail?.file?.id
+                mimeType = "video/mp4"
+                fileName = "video-message"
+                "VideoNote"
+            }
             is TdApi.MessageText -> "Text"
             else -> content.javaClass.simpleName.removePrefix("Message").ifBlank { "Message" }
         }
@@ -209,24 +247,31 @@ class NativeTdLibGateway : TdLibGateway {
             dateUnix = message.date,
             mediaType = type,
             preview = preview,
-            fileId = metadata.first,
-            fileName = metadata.third,
-            mimeType = metadata.second,
+            fileId = fullFileId,
+            thumbnailFileId = thumbnailFileId,
+            fileName = fileName,
+            mimeType = mimeType,
         )
     }
 
     override suspend fun downloadMedia(fileId: Int) {
-        send(TdApi.DownloadFile(fileId, 32, 0L, 0L, false))
+        if (fileId > 0) send(TdApi.DownloadFile(fileId, 32, 0L, 0L, false))
+    }
+
+    private fun downloadThumbnail(fileId: Int) {
+        if (fileId > 0 && !mutableDownloadedFiles.value.containsKey(fileId)) {
+            send(TdApi.DownloadFile(fileId, 16, 0L, 0L, false))
+        }
     }
 
     private fun publishDownloadedFile(file: TdApi.File) {
-        if (file.local.isDownloadingCompleted && file.local.path.isNotBlank()) {
-            mutableDownloadedFiles.value = mutableDownloadedFiles.value + (file.id to file.local.path)
-            val activeId = mutableActiveChatId.value ?: return
-            mutableChatMessages.value = mutableChatMessages.value.map { message ->
-                if (message.fileId == file.id && message.chatId == activeId) {
-                    message.copy(localPath = file.local.path)
-                } else message
+        if (!file.local.isDownloadingCompleted || file.local.path.isBlank()) return
+        mutableDownloadedFiles.value = mutableDownloadedFiles.value + (file.id to file.local.path)
+        mutableChatMessages.value = mutableChatMessages.value.map { message ->
+            when {
+                message.fileId == file.id -> message.copy(localPath = file.local.path)
+                message.thumbnailFileId == file.id -> message.copy(thumbnailPath = file.local.path)
+                else -> message
             }
         }
     }
