@@ -212,7 +212,13 @@ class NativeTdLibGateway : TdLibGateway {
             is TdApi.MessagePhoto -> {
                 val sizes = content.photo.sizes
                 fullFileId = sizes.maxByOrNull { it.width.toLong() * it.height }?.photo?.id
-                thumbnailFileId = sizes.minByOrNull { it.width.toLong() * it.height }?.photo?.id
+                // Prefer a useful gallery preview (about 240 px) instead of the
+                // smallest 1:1 Telegram size, which can look blurred in the grid.
+                val previewSize = sizes
+                    .filter { maxOf(it.width, it.height) >= 240 }
+                    .minByOrNull { it.width.toLong() * it.height }
+                    ?: sizes.maxByOrNull { it.width.toLong() * it.height }
+                thumbnailFileId = previewSize?.photo?.id
                 mimeType = "image/*"
                 fileName = "photo"
                 "Photo"
@@ -347,6 +353,11 @@ class NativeTdLibGateway : TdLibGateway {
      * media downloads. Process the returned File as well as UpdateFile: TDLib
      * can return an already-cached file without a later completion update.
      */
+    /** Request a small preview for screens such as saved folders. */
+    fun ensureThumbnail(fileId: Int) {
+        downloadThumbnail(fileId)
+    }
+
     private fun downloadThumbnail(fileId: Int) {
         if (fileId <= 0 || mutableDownloadedFiles.value.containsKey(fileId)) return
         if (requestedMediaFiles.add(fileId)) {
@@ -372,6 +383,9 @@ class NativeTdLibGateway : TdLibGateway {
                 else -> message
             }
         }
+        // Chat rows hold avatarPath separately from media messages. Republish
+        // them after a thumbnail finishes so downloaded avatars appear immediately.
+        publishChats()
     }
 
 
