@@ -164,7 +164,7 @@ class MainActivity : ComponentActivity() {
     onLongPressMedia={pending=it},gateway=gateway,gridState=chatMediaGridState,listState=chatFilesListState,modifier=Modifier.padding(padding))
    auth==TelegramAuthState.Ready -> TelegramChatsScreen(chats,
     {scope.launch{gateway.loadMoreChats()}},
-    {c->chat=c;scope.launch{gateway.openChat(c.id)}},
+    {c->scope.launch{gateway.openChat(c.id);chat=c}},
     {scope.launch{gateway.refreshChats()}},
     downloadedFiles,
     Modifier.padding(padding),
