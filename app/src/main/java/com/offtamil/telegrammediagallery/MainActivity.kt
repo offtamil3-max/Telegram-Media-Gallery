@@ -88,6 +88,7 @@ class MainActivity : ComponentActivity() {
  val chatMediaGridState = rememberLazyGridState()
  val chatFilesListState = rememberLazyListState()
  var chat by remember { mutableStateOf<TelegramChat?>(null) }
+ var lastOpenedChatId by remember { mutableStateOf<Long?>(null) }
  var pending by remember { mutableStateOf<TelegramMessage?>(null) }
  var folderDialog by remember { mutableStateOf(false) }
  var folderName by remember { mutableStateOf("") }
@@ -96,7 +97,12 @@ class MainActivity : ComponentActivity() {
   when {
    folderDialog -> { folderDialog=false; folderName="" }
    pending != null -> pending=null
-   chat != null -> chat=null
+   chat != null -> {
+    // Android system Back intentionally starts the next visit at the top.
+    chat=null
+    lastOpenedChatId=null
+    scope.launch { chatsListState.scrollToItem(0); chatMediaGridState.scrollToItem(0); chatFilesListState.scrollToItem(0) }
+   }
    tab != 0 -> tab=0
   }
  }
@@ -125,7 +131,12 @@ class MainActivity : ComponentActivity() {
     onLongPressMedia={pending=it},gateway=gateway,gridState=chatMediaGridState,listState=chatFilesListState,modifier=Modifier.padding(padding))
    auth==TelegramAuthState.Ready -> TelegramChatsScreen(chats,
     {scope.launch{gateway.loadMoreChats()}},
-    {c->chat=c;scope.launch{gateway.openChat(c.id)}},
+    {c->
+     if(lastOpenedChatId!=c.id){scope.launch{chatMediaGridState.scrollToItem(0);chatFilesListState.scrollToItem(0)}}
+     lastOpenedChatId=c.id
+     chat=c
+     scope.launch{gateway.openChat(c.id)}
+    },
     {scope.launch{gateway.refreshChats()}},
     downloadedFiles,
     Modifier.padding(padding),
