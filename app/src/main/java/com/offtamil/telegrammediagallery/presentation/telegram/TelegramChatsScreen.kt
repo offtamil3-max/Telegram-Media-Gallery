@@ -12,9 +12,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -30,6 +30,8 @@ import androidx.compose.ui.layout.ContentScale
 import coil.compose.AsyncImage
 import java.io.File
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.offtamil.telegrammediagallery.domain.model.TelegramChat
 
 @Composable
@@ -42,6 +44,8 @@ fun TelegramChatsScreen(
     modifier: Modifier = Modifier,
 ) {
     var query by remember { mutableStateOf("") }
+    var isRefreshing by remember { mutableStateOf(false) }
+    val refreshScope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val pinned = remember(chats) { chats.filter { it.isPinned }.take(10) }
     val ordinary = remember(chats, pinned) { chats.filterNot { chat -> pinned.any { it.id == chat.id } } }
@@ -61,19 +65,26 @@ fun TelegramChatsScreen(
         }
     }
 
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = {
+            if (!isRefreshing) refreshScope.launch {
+                isRefreshing = true
+                try { onRefresh(); delay(900) } finally { isRefreshing = false }
+            }
+        },
+        modifier = modifier.fillMaxSize(),
+    ) {
     LazyColumn(
         state = listState,
-        modifier = modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Messages", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                    Text("${chats.size} chats and channels", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, contentDescription = "Refresh chats") }
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Messages", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text("${chats.size} chats and channels", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         item {
@@ -114,6 +125,7 @@ fun TelegramChatsScreen(
                 }
             }
         }
+    }
     }
 }
 
