@@ -18,8 +18,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,7 +55,7 @@ import kotlinx.coroutines.launch
  val filters=listOf("All","Photo","Video","Audio","Document","Animation","VoiceNote")
  var filter by remember{mutableStateOf("All")}
  var selected by remember{mutableStateOf<Long?>(null)}
- var menuExpanded by remember{mutableStateOf(false)}
+ var isRefreshing by remember{mutableStateOf(false)}
  val historyLoading by gateway.messageHistoryLoading.collectAsState()
  val historyError by gateway.messageHistoryError.collectAsState()
  val screenScope= rememberCoroutineScope()
@@ -76,11 +76,11 @@ import kotlinx.coroutines.launch
    if(total>0&&last>=total-8&&requestedForCount!=total){requestedForCount=total;onLoadMore()}
   }
  }
- Column(modifier.fillMaxSize()){
+ PullToRefreshBox(isRefreshing=isRefreshing,onRefresh={if(!isRefreshing)screenScope.launch{isRefreshing=true;try{gateway.refreshActiveChat()}finally{isRefreshing=false}}},modifier=modifier.fillMaxSize()){
+ Column(Modifier.fillMaxSize()){
   Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
     TextButton(onClick=onBack,contentPadding=PaddingValues(0.dp)){Text("‹ Back to chats")}
-    Box { IconButton(onClick={menuExpanded=true}){Icon(Icons.Default.MoreVert,"More options")}; DropdownMenu(expanded=menuExpanded,onDismissRequest={menuExpanded=false}){DropdownMenuItem(text={Text("Refresh")},onClick={menuExpanded=false;screenScope.launch{gateway.refreshActiveChat()}})} }
    }
    Text(chatTitle,style=MaterialTheme.typography.headlineSmall)
    Text("${messages.size} recent messages loaded",style=MaterialTheme.typography.bodySmall)
@@ -104,6 +104,7 @@ import kotlinx.coroutines.launch
    }}}
   }
   if(historyLoading && messages.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(8.dp),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp);Text(" Loading more…",style=MaterialTheme.typography.labelSmall)}
+ }
  }
  selected?.let{id->val start=visual.indexOfFirst{it.id==id}.coerceAtLeast(0);FullscreenTelegramMediaViewer(visual,start,onDownloadMedia,gateway){selected=null}}
 }
