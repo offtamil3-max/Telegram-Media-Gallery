@@ -56,6 +56,7 @@ import kotlinx.coroutines.launch
  val filters=listOf("All","Photo","Video","Audio","Document","Animation","VoiceNote")
  var filter by rememberSaveable{mutableStateOf("All")}
  var selected by rememberSaveable{mutableStateOf<Long?>(null)}
+ var viewerPage by remember { mutableIntStateOf(0) }
  var isRefreshing by remember{mutableStateOf(false)}
  val historyLoading by gateway.messageHistoryLoading.collectAsState()
  val historyError by gateway.messageHistoryError.collectAsState()
@@ -96,7 +97,7 @@ import kotlinx.coroutines.launch
    }
   }
   else if(filter in listOf("All","Photo","Video","Animation","VideoNote")) LazyVerticalGrid(GridCells.Fixed(3),Modifier.weight(1f).fillMaxWidth(),state=gridState,contentPadding=PaddingValues(3.dp),horizontalArrangement=Arrangement.spacedBy(3.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
-   items(visual,key={it.id}){m->MediaGridTile(m,{selected=m.id;if(m.mediaType!="Video"&&m.mediaType!="VideoNote")m.fileId?.let(onDownloadMedia)},{onLongPressMedia(m)})}
+   items(visual,key={it.id}){m->MediaGridTile(m,{selected=m.id;viewerPage=visual.indexOfFirst{item->item.id==m.id}.coerceAtLeast(0);if(m.mediaType!="Video"&&m.mediaType!="VideoNote")m.fileId?.let(onDownloadMedia)},{onLongPressMedia(m)})}
   } else LazyColumn(state=listState,modifier=Modifier.weight(1f),contentPadding=PaddingValues(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
    items(other,key={it.id}){m->Card(Modifier.fillMaxWidth()){Row(Modifier.fillMaxWidth().combinedClickable(onClick={m.fileId?.let(onDownloadMedia)},onLongClick={onLongPressMedia(m)}).padding(14.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
     Column(Modifier.weight(1f)){Text(m.mediaType,color=MaterialTheme.colorScheme.primary);Text(m.fileName?.takeIf{it.isNotBlank()}?:m.preview,maxLines=2);Text(DateFormat.getDateTimeInstance().format(Date(m.dateUnix*1000L)),style=MaterialTheme.typography.labelSmall)}
@@ -113,9 +114,9 @@ import kotlinx.coroutines.launch
    initialPage=startIndex,
    onRequestDownload=onDownloadMedia,
    gateway=gateway,
-   onPageChanged={ page -> visual.getOrNull(page)?.let { current -> selected = current.id } },
+   onPageChanged={ page -> viewerPage=page; visual.getOrNull(page)?.let { current -> selected = current.id } },
    onDismiss={
-    val returnIndex = visual.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
+    val returnIndex = viewerPage.coerceIn(0,(visual.size-1).coerceAtLeast(0))
     screenScope.launch {
      if (visual.isNotEmpty()) gridState.animateScrollToItem(returnIndex)
      selected = null
