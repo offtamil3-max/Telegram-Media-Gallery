@@ -7,4 +7,7 @@ data class TelegramChat(
     val lastMessagePreview: String,
     val unreadCount: Int,
     val order: Long,
+    val avatarFileId: Int? = null,
+    val avatarPath: String? = null,
+    val isPinned: Boolean = false,
 )
