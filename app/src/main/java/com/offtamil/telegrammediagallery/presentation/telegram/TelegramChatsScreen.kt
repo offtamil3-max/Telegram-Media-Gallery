@@ -34,6 +34,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.offtamil.telegrammediagallery.domain.model.TelegramChat
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TelegramChatsScreen(
     chats: List<TelegramChat>,
