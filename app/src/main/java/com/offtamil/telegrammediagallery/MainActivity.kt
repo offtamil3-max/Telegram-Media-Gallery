@@ -33,6 +33,7 @@ import com.offtamil.telegrammediagallery.presentation.telegram.TelegramConnectio
 import com.offtamil.telegrammediagallery.presentation.telegram.TelegramChatsScreen
 import com.offtamil.telegrammediagallery.presentation.telegram.TelegramChatDetailsScreen
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.launch
