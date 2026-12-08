@@ -12,8 +12,8 @@ android {
         applicationId = "com.offtamil.telegrammediagallery"
         minSdk = 26
         targetSdk = 35
-        versionCode = 17
-        versionName = "1.8.1"
+        versionCode = 18
+        versionName = "1.8.2"
 
         val telegramApiId = System.getenv("TELEGRAM_API_ID")?.toIntOrNull() ?: 0
         val telegramApiHash = System.getenv("TELEGRAM_API_HASH") ?: ""
