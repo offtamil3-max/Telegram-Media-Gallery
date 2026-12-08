@@ -341,10 +341,20 @@ class NativeTdLibGateway : TdLibGateway {
     override fun deleteTemporaryMedia(fileId: Int) {
         if (fileId > 0) client?.send(TdApi.DeleteFile(fileId)) { }
     }
+    /**
+     * Download gallery thumbnails ahead of full media. Priority 1 is TDLib's
+     * highest download priority, so small previews are not left behind large
+     * media downloads. Process the returned File as well as UpdateFile: TDLib
+     * can return an already-cached file without a later completion update.
+     */
     private fun downloadThumbnail(fileId: Int) {
-        if (fileId > 0 && !mutableDownloadedFiles.value.containsKey(fileId) && requestedMediaFiles.add(fileId)) {
-            send(TdApi.DownloadFile(fileId, 16, 0L, 0L, false)) { result ->
-                if (result is TdApi.Error) requestedMediaFiles.remove(fileId)
+        if (fileId <= 0 || mutableDownloadedFiles.value.containsKey(fileId)) return
+        if (requestedMediaFiles.add(fileId)) {
+            send(TdApi.DownloadFile(fileId, 1, 0L, 0L, false)) { result ->
+                when (result) {
+                    is TdApi.File -> publishDownloadedFile(result)
+                    is TdApi.Error -> requestedMediaFiles.remove(fileId)
+                }
             }
         }
     }
