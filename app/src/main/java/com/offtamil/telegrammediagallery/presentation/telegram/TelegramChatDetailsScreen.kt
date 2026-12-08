@@ -50,7 +50,7 @@ import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable fun TelegramChatDetailsScreen(chatTitle:String,messages:List<TelegramMessage>,onBack:()->Unit,onLoadMore:()->Unit,onDownloadMedia:(Int)->Unit,onLongPressMedia:(TelegramMessage)->Unit,gateway:NativeTdLibGateway,modifier:Modifier=Modifier) {
  val filters=listOf("All","Photo","Video","Audio","Document","Animation","VoiceNote")
  var filter by remember{mutableStateOf("All")}
