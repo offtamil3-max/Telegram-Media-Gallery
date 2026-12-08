@@ -40,9 +40,14 @@ import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.TrackSelectionDialogBuilder
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -176,18 +181,27 @@ import kotlinx.coroutines.launch
  val server=remember(m.id,m.fileId){val id=m.fileId;if(id==null||id<=0)null else runCatching{LocalTelegramStreamingServer(gateway = gateway, fileId = id, fileSizeBytes = m.fileSizeBytes, mimeType = m.mimeType).also{it.start()}}.getOrNull()}
  if(server==null)Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){Text("Unable to start Telegram video stream",color=Color.White)}else LocalHttpTelegramVideoPlayer(m,gateway,server,active,onAddToFavourite)
 }
+@OptIn(UnstableApi::class)
 @Composable private fun LocalHttpTelegramVideoPlayer(m:TelegramMessage,gateway:NativeTdLibGateway,server:LocalTelegramStreamingServer,active:Boolean,onAddToFavourite:(TelegramMessage)->Unit){
  val context=LocalContext.current
  val configuration=LocalConfiguration.current
  val isLandscape=configuration.orientation==Configuration.ORIENTATION_LANDSCAPE
  val activity=context as? android.app.Activity
- val player=remember(m.id,server.url){ExoPlayer.Builder(context).build().apply{
-  val item=MediaItem.Builder().setUri(Uri.parse(server.url)).setMimeType(m.mimeType?.takeIf{it.isNotBlank()}?:"video/mp4").build()
-  val factory=DefaultHttpDataSource.Factory().setConnectTimeoutMs(15000).setReadTimeoutMs(30000).setAllowCrossProtocolRedirects(false)
-  setMediaSource(ProgressiveMediaSource.Factory(factory).createMediaSource(item));playWhenReady=false;prepare()
+ val trackSelector=remember(context,m.id){DefaultTrackSelector(context)}
+ val player=remember(m.id,server.url){ExoPlayer.Builder(context).setTrackSelector(trackSelector).build().apply{
+  // Do not force every Telegram file to video/mp4. Let Media3 sniff the container
+  // so Matroska/MKV, WebM and other supported extractor formats can be detected.
+  val item=MediaItem.Builder().setUri(Uri.parse(server.url)).build()
+  val httpFactory=DefaultHttpDataSource.Factory().setConnectTimeoutMs(15000).setReadTimeoutMs(30000).setAllowCrossProtocolRedirects(false)
+  val extractors=DefaultExtractorsFactory()
+  setMediaSource(ProgressiveMediaSource.Factory(httpFactory,extractors).createMediaSource(item))
+  playWhenReady=false
+  prepare()
  }}
- // In landscape, use the entire display and temporarily hide Android system bars.
- // The bars return automatically when the player leaves landscape or is dismissed.
+ var resizeMode by remember(m.id){mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT)}
+ var speedMenu by remember(m.id){mutableStateOf(false)}
+ val speedOptions=listOf(0.5f,0.75f,1.0f,1.25f,1.5f,1.75f,2.0f,2.5f,3.0f)
+ // Keep the video's original aspect ratio by default. Cropping is an explicit user choice.
  DisposableEffect(activity,isLandscape){
   val window=activity?.window
   val decor=window?.decorView
@@ -208,22 +222,43 @@ import kotlinx.coroutines.launch
  }
  LaunchedEffect(player,active){if(active)player.play()else player.pause()}
  DisposableEffect(player,server){onDispose{player.release();server.close();m.fileId?.let(gateway::deleteTemporaryMedia)}}
- AndroidView(
-  factory={ctx->PlayerView(ctx).apply{
-   this.player=player
-   useController=true
-   setControllerAutoShow(true)
-   setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
-   setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_ZOOM)
-   keepScreenOn=true
-  }},
-  update={view->
-   view.player=player
-   view.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_ZOOM)
-   view.keepScreenOn=true
-  },
-  modifier=Modifier.fillMaxSize()
- )
+ Box(Modifier.fillMaxSize()){
+  AndroidView(
+   factory={ctx->PlayerView(ctx).apply{
+    this.player=player
+    useController=true
+    setControllerAutoShow(true)
+    setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+    setResizeMode(resizeMode)
+    keepScreenOn=true
+   }},
+   update={view->
+    view.player=player
+    view.setResizeMode(resizeMode)
+    view.keepScreenOn=true
+   },
+   modifier=Modifier.fillMaxSize()
+  )
+  Row(Modifier.align(Alignment.TopStart).padding(8.dp),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically){
+   TextButton(onClick={
+    TrackSelectionDialogBuilder(context,"Audio track",player,C.TRACK_TYPE_AUDIO)
+     .setShowDisableOption(true).build().show()
+   }){Text("Audio",color=Color.White)}
+   TextButton(onClick={
+    TrackSelectionDialogBuilder(context,"Video quality / track",player,C.TRACK_TYPE_VIDEO)
+     .setAllowAdaptiveSelections(true).build().show()
+   }){Text("Quality",color=Color.White)}
+   Box{
+    TextButton(onClick={speedMenu=true}){Text("${player.playbackParameters.speed}×",color=Color.White)}
+    DropdownMenu(expanded=speedMenu,onDismissRequest={speedMenu=false}){
+     speedOptions.forEach{speed->DropdownMenuItem(text={Text("${speed}×")},onClick={player.setPlaybackSpeed(speed);speedMenu=false})}
+    }
+   }
+   TextButton(onClick={resizeMode=if(resizeMode==AspectRatioFrameLayout.RESIZE_MODE_FIT)AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT}){
+    Text(if(resizeMode==AspectRatioFrameLayout.RESIZE_MODE_FIT)"Fit" else "Crop",color=Color.White)
+   }
+  }
+ }
 }
 
 
