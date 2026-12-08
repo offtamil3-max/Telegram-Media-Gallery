@@ -12,6 +12,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Send
@@ -81,6 +83,10 @@ class MainActivity : ComponentActivity() {
   applicationVersion=BuildConfig.VERSION_NAME
  )) }
  var tab by rememberSaveable { mutableIntStateOf(0) }
+ // Keep scroll state above conditional screens so Back restores the previous position.
+ val chatsListState = rememberLazyListState()
+ val chatMediaGridState = rememberLazyGridState()
+ val chatFilesListState = rememberLazyListState()
  var chat by remember { mutableStateOf<TelegramChat?>(null) }
  var pending by remember { mutableStateOf<TelegramMessage?>(null) }
  var folderDialog by remember { mutableStateOf(false) }
@@ -116,13 +122,14 @@ class MainActivity : ComponentActivity() {
     chatTitle=chat?.title.orEmpty(),messages=messages,onBack={chat=null},
     onLoadMore={scope.launch{gateway.loadMoreMessages()}},
     onDownloadMedia={id->scope.launch{gateway.downloadMedia(id)}},
-    onLongPressMedia={pending=it},gateway=gateway,modifier=Modifier.padding(padding))
+    onLongPressMedia={pending=it},gateway=gateway,gridState=chatMediaGridState,listState=chatFilesListState,modifier=Modifier.padding(padding))
    auth==TelegramAuthState.Ready -> TelegramChatsScreen(chats,
     {scope.launch{gateway.loadMoreChats()}},
     {c->chat=c;scope.launch{gateway.openChat(c.id)}},
     {scope.launch{gateway.refreshChats()}},
     downloadedFiles,
-    Modifier.padding(padding))
+    Modifier.padding(padding),
+    listState=chatsListState)
    else -> TelegramConnectionScreen(auth,
     {v->
      val index=accounts.indexOfFirst{it.id==activeId}
