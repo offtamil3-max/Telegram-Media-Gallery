@@ -1,5 +1,6 @@
 package com.offtamil.telegrammediagallery.presentation.telegram
 import android.net.Uri
+import android.content.res.Configuration
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -29,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -40,6 +42,10 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import com.offtamil.telegrammediagallery.data.telegram.NativeTdLibGateway
@@ -163,14 +169,52 @@ import kotlinx.coroutines.launch
 }
 @Composable private fun LocalHttpTelegramVideoPlayer(m:TelegramMessage,gateway:NativeTdLibGateway,server:LocalTelegramStreamingServer,active:Boolean){
  val context=LocalContext.current
+ val configuration=LocalConfiguration.current
+ val isLandscape=configuration.orientation==Configuration.ORIENTATION_LANDSCAPE
+ val activity=context as? android.app.Activity
  val player=remember(m.id,server.url){ExoPlayer.Builder(context).build().apply{
   val item=MediaItem.Builder().setUri(Uri.parse(server.url)).setMimeType(m.mimeType?.takeIf{it.isNotBlank()}?:"video/mp4").build()
   val factory=DefaultHttpDataSource.Factory().setConnectTimeoutMs(15000).setReadTimeoutMs(30000).setAllowCrossProtocolRedirects(false)
   setMediaSource(ProgressiveMediaSource.Factory(factory).createMediaSource(item));playWhenReady=false;prepare()
  }}
+ // In landscape, use the entire display and temporarily hide Android system bars.
+ // The bars return automatically when the player leaves landscape or is dismissed.
+ DisposableEffect(activity,isLandscape){
+  val window=activity?.window
+  val decor=window?.decorView
+  val controller=if(window!=null&&decor!=null) WindowInsetsControllerCompat(window,decor) else null
+  if(window!=null&&controller!=null){
+   WindowCompat.setDecorFitsSystemWindows(window,!isLandscape)
+   if(isLandscape){
+    controller.systemBarsBehavior=WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+    controller.hide(WindowInsetsCompat.Type.systemBars())
+   }else controller.show(WindowInsetsCompat.Type.systemBars())
+  }
+  onDispose{
+   if(window!=null&&controller!=null){
+    controller.show(WindowInsetsCompat.Type.systemBars())
+    WindowCompat.setDecorFitsSystemWindows(window,true)
+   }
+  }
+ }
  LaunchedEffect(player,active){if(active)player.play()else player.pause()}
  DisposableEffect(player,server){onDispose{player.release();server.close();m.fileId?.let(gateway::deleteTemporaryMedia)}}
- AndroidView(factory={PlayerView(it).apply{this.player=player;useController=true}},update={it.player=player},modifier=Modifier.fillMaxSize())
+ AndroidView(
+  factory={ctx->PlayerView(ctx).apply{
+   this.player=player
+   useController=true
+   setControllerAutoShow(true)
+   setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+   setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_ZOOM)
+   keepScreenOn=true
+  }},
+  update={view->
+   view.player=player
+   view.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_ZOOM)
+   view.keepScreenOn=true
+  },
+  modifier=Modifier.fillMaxSize()
+ )
 }
 
 
