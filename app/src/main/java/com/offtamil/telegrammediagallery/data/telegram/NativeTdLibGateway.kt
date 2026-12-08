@@ -416,6 +416,8 @@ class NativeTdLibGateway : TdLibGateway {
             }
             val preview = chat.lastMessage?.content?.javaClass?.simpleName
                 ?.removePrefix("Message")?.takeIf { it.isNotBlank() } ?: ""
+            val avatarId = chat.photo?.small?.id
+            if (avatarId != null) downloadThumbnail(avatarId)
             TelegramChat(
                 id = chat.id,
                 title = chat.title,
@@ -423,6 +425,9 @@ class NativeTdLibGateway : TdLibGateway {
                 lastMessagePreview = preview,
                 unreadCount = chat.unreadCount,
                 order = order,
+                avatarFileId = avatarId,
+                avatarPath = avatarId?.let { mutableDownloadedFiles.value[it] },
+                isPinned = chat.positions.any { it.list is TdApi.ChatListMain && it.isPinned },
             )
         }.sortedWith(compareByDescending<TelegramChat> { it.order }.thenByDescending { it.id })
     }
