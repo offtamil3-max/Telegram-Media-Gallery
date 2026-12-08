@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -33,8 +34,8 @@ data class SavedTelegramMedia(val chatId:Long,val messageId:Long,val fileId:Int?
   fun parse(o:JSONObject)=SavedTelegramMedia(o.optLong("chatId"),o.optLong("messageId"),if(o.isNull("fileId"))null else o.optInt("fileId"),if(o.isNull("thumbnailFileId"))null else o.optInt("thumbnailFileId"),o.optString("mediaType"),o.optString("title"),o.optString("mimeType").takeIf{it.isNotBlank()},o.optInt("dateUnix"),o.optLong("size"))
  }
 }
-class TelegramFolderStore(context:Context){
- private val prefs=context.getSharedPreferences("telegram_media_folders",Context.MODE_PRIVATE)
+class TelegramFolderStore(context:Context, accountId:String = "primary"){
+ private val prefs=context.getSharedPreferences("telegram_media_folders_$accountId",Context.MODE_PRIVATE)
  private fun read(k:String)=runCatching{JSONArray(prefs.getString(k,"[]"))}.getOrDefault(JSONArray())
  private fun write(k:String,a:JSONArray){prefs.edit().putString(k,a.toString()).apply()}
  fun folderNames():List<String>{val a=read("names");return (0 until a.length()).map{a.optString(it)}}
@@ -68,12 +69,12 @@ class TelegramFolderStore(context:Context){
  val visual=remember(messages){messages.filter{it.mediaType in listOf("Photo","Video","Animation","VideoNote")}}
  Column(modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
   if(currentName==null){
-   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){Text("Folders",style=MaterialTheme.typography.headlineMedium);TextButton(onClick=onCreateFolder){Text("+ New folder")}}
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){Text("Folders",style=MaterialTheme.typography.headlineMedium);Row(verticalAlignment=Alignment.CenterVertically){IconButton(onClick={revision++}){Icon(Icons.Default.Refresh,"Refresh folders")};TextButton(onClick=onCreateFolder){Text("+ New folder")}}}
    LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){items(names){n->val count=store.contents(n).size;Card(Modifier.fillMaxWidth().clickable{selected=n}){Row(Modifier.fillMaxWidth().padding(18.dp),horizontalArrangement=Arrangement.SpaceBetween){Text(n,style=MaterialTheme.typography.titleMedium);Text("$count items")}}}}
   }else{
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
     TextButton(onClick={selected=null;openedMedia=null;revision++}){Text("‹ Folders")}
-    TextButton(onClick={store.clear(currentName);revision++}){Text("Clear Folder")}
+    Row(verticalAlignment=Alignment.CenterVertically){IconButton(onClick={revision++}){Icon(Icons.Default.Refresh,"Refresh saved media")};TextButton(onClick={store.clear(currentName);revision++}){Text("Clear Folder")}}
    }
    Text(currentName,style=MaterialTheme.typography.titleLarge)
    if(saved.isEmpty()) Text("This folder is empty.")
