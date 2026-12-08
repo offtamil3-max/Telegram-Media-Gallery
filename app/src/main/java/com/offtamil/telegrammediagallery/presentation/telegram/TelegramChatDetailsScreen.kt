@@ -6,8 +6,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.foundation.lazy.items
@@ -51,10 +51,10 @@ import java.util.Date
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
-@Composable fun TelegramChatDetailsScreen(chatTitle:String,messages:List<TelegramMessage>,onBack:()->Unit,onLoadMore:()->Unit,onDownloadMedia:(Int)->Unit,onLongPressMedia:(TelegramMessage)->Unit,gateway:NativeTdLibGateway,modifier:Modifier=Modifier) {
+@Composable fun TelegramChatDetailsScreen(chatTitle:String,messages:List<TelegramMessage>,onBack:()->Unit,onLoadMore:()->Unit,onDownloadMedia:(Int)->Unit,onLongPressMedia:(TelegramMessage)->Unit,gateway:NativeTdLibGateway,gridState:LazyGridState,listState:LazyListState,modifier:Modifier=Modifier) {
  val filters=listOf("All","Photo","Video","Audio","Document","Animation","VoiceNote")
- var filter by remember{mutableStateOf("All")}
- var selected by remember{mutableStateOf<Long?>(null)}
+ var filter by rememberSaveable{mutableStateOf("All")}
+ var selected by rememberSaveable{mutableStateOf<Long?>(null)}
  var isRefreshing by remember{mutableStateOf(false)}
  val historyLoading by gateway.messageHistoryLoading.collectAsState()
  val historyError by gateway.messageHistoryError.collectAsState()
@@ -62,8 +62,7 @@ import kotlinx.coroutines.launch
  val filtered=remember(messages,filter){if(filter=="All")messages else messages.filter{it.mediaType.contains(filter,true)}}
  val visual=remember(filtered){filtered.filter{it.mediaType in listOf("Photo","Video","Animation","VideoNote")}}
  val other=remember(filtered){filtered.filterNot{it in visual}}
- val gridState=rememberLazyGridState()
- val listState=rememberLazyListState()
+ // Scroll states are hoisted by MainActivity and survive this screen being hidden.
  LaunchedEffect(gridState,visual.size,filter){
   var requestedForCount=-1
   snapshotFlow{val info=gridState.layoutInfo;info.totalItemsCount to (info.visibleItemsInfo.lastOrNull()?.index?:-1)}.distinctUntilChanged().collect{(total,last)->
@@ -106,7 +105,10 @@ import kotlinx.coroutines.launch
   if(historyLoading && messages.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(8.dp),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp);Text(" Loading more…",style=MaterialTheme.typography.labelSmall)}
  }
  }
- selected?.let{id->val start=visual.indexOfFirst{it.id==id}.coerceAtLeast(0);FullscreenTelegramMediaViewer(visual,start,onDownloadMedia,gateway){selected=null}}
+ selected?.let{id->val start=visual.indexOfFirst{it.id==id}.coerceAtLeast(0);FullscreenTelegramMediaViewer(visual,start,onDownloadMedia,gateway,onPageChanged={page->visual.getOrNull(page)?.let{selected=it.id}}){
+  val returnIndex=visual.indexOfFirst{it.id==selected}.coerceAtLeast(0)
+  screenScope.launch{gridState.animateScrollToItem(returnIndex);selected=null}
+ }}
 }
 @OptIn(ExperimentalFoundationApi::class)
 @Composable private fun MediaGridTile(m:TelegramMessage,onOpen:()->Unit,onLong:()->Unit){
@@ -116,9 +118,9 @@ import kotlinx.coroutines.launch
   if(m.mediaType=="Video"||m.mediaType=="VideoNote")Text("▶",Modifier.align(Alignment.BottomEnd).padding(8.dp).background(Color.Black.copy(alpha=.7f)).padding(6.dp),color=Color.White)
  }
 }
-@Composable private fun FullscreenTelegramMediaViewer(items:List<TelegramMessage>,initialPage:Int,onRequestDownload:(Int)->Unit,gateway:NativeTdLibGateway,onDismiss:()->Unit){
+@Composable private fun FullscreenTelegramMediaViewer(items:List<TelegramMessage>,initialPage:Int,onRequestDownload:(Int)->Unit,gateway:NativeTdLibGateway,onPageChanged:(Int)->Unit,onDismiss:()->Unit){
  val pager=rememberPagerState(initialPage=initialPage,pageCount={items.size})
- LaunchedEffect(pager.currentPage,items){for(i in pager.currentPage-1..pager.currentPage+1)items.getOrNull(i)?.let{if(it.mediaType!="Video"&&it.mediaType!="VideoNote")it.fileId?.let(onRequestDownload)}}
+ LaunchedEffect(pager.currentPage,items){onPageChanged(pager.currentPage);for(i in pager.currentPage-1..pager.currentPage+1)items.getOrNull(i)?.let{if(it.mediaType!="Video"&&it.mediaType!="VideoNote")it.fileId?.let(onRequestDownload)}}
  Dialog(onDismissRequest=onDismiss,properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)){
   Box(Modifier.fillMaxSize().background(Color.Black)){
    HorizontalPager(state=pager,modifier=Modifier.fillMaxSize(),key={items[it].id}){page->val m=items[page];when{
@@ -160,5 +162,5 @@ import kotlinx.coroutines.launch
 @Composable
 fun FolderMediaViewerBridge(items:List<TelegramMessage>,initialPage:Int,gateway:NativeTdLibGateway,onShare:(TelegramMessage)->Unit,onDismiss:()->Unit){
  val scope= rememberCoroutineScope()
- FullscreenTelegramMediaViewer(items,initialPage,{id->scope.launch{gateway.downloadMedia(id)}},gateway,onDismiss)
+ FullscreenTelegramMediaViewer(items,initialPage,{id->scope.launch{gateway.downloadMedia(id)}},gateway,{},onDismiss)
 }
