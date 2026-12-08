@@ -16,6 +16,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import com.offtamil.telegrammediagallery.data.telegram.NativeTdLibGateway
 import com.offtamil.telegrammediagallery.domain.model.TelegramMessage
@@ -66,6 +67,11 @@ class TelegramFolderStore(context:Context, accountId:String = "primary"){
  var isRefreshing by remember{mutableStateOf(false)}
  val downloaded by gateway.downloadedFiles.collectAsState()
  val names=remember(revision){listOf("Favourites")+store.folderNames()}
+ // Saved entries persist file IDs, not local paths. Re-request their preview
+ // files whenever the opened folder changes; TDLib/cache deduplicates requests.
+ LaunchedEffect(saved) {
+  saved.mapNotNull { it.thumbnailFileId }.distinct().forEach(gateway::ensureThumbnail)
+ }
  val currentName=selected
  val saved=remember(revision,currentName){currentName?.let(store::contents).orEmpty()}
  val messages=remember(saved,downloaded){saved.map{it.toMessage(downloaded)}}
@@ -92,7 +98,7 @@ class TelegramFolderStore(context:Context, accountId:String = "primary"){
         else { m.fileId?.let{id->screenScope.launch{gateway.downloadMedia(id)}};onOpenFile(m) }
        },contentAlignment=Alignment.Center){
         val path=m.thumbnailPath?:m.localPath
-        if(path!=null) AsyncImage(File(path),item.title,Modifier.fillMaxSize())
+        if(path!=null) AsyncImage(File(path),item.title,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
         else Text(if(m.mediaType=="Video"||m.mediaType=="VideoNote")"▶" else item.mediaType)
        }
        Text(item.title,Modifier.padding(start=8.dp,end=8.dp,top=6.dp),maxLines=2,style=MaterialTheme.typography.bodyMedium)
