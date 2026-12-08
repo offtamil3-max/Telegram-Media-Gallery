@@ -6,6 +6,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -14,6 +16,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
@@ -35,13 +38,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.offtamil.telegrammediagallery.domain.model.TelegramChat
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun TelegramChatsScreen(
     chats: List<TelegramChat>,
     onLoadMore: () -> Unit,
     onChatClick: (TelegramChat) -> Unit,
     onRefresh: () -> Unit,
+    onPinChat: (TelegramChat, Boolean) -> Unit,
     downloadedFiles: Map<Int, String>,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
@@ -110,7 +114,7 @@ fun TelegramChatsScreen(
                 }
             }
             items(filteredPinned, key = { "pinned-${it.id}" }) { chat ->
-                ChatRow(chat, downloadedFiles, onChatClick, pinned = true)
+                ChatRow(chat, downloadedFiles, onChatClick, onPinChat, pinned = true)
             }
         }
         if (filteredOrdinary.isNotEmpty()) {
@@ -118,7 +122,7 @@ fun TelegramChatsScreen(
                 Text(if (filteredPinned.isEmpty()) "Chats & Channels" else "All chats", Modifier.padding(top = 12.dp, bottom = 2.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             }
             items(filteredOrdinary, key = { "chat-${it.id}" }) { chat ->
-                ChatRow(chat, downloadedFiles, onChatClick, pinned = false)
+                ChatRow(chat, downloadedFiles, onChatClick, onPinChat, pinned = false)
             }
         }
         if (filteredPinned.isEmpty() && filteredOrdinary.isEmpty()) {
@@ -132,11 +136,14 @@ fun TelegramChatsScreen(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ChatRow(chat: TelegramChat, downloadedFiles: Map<Int, String>, onClick: (TelegramChat) -> Unit, pinned: Boolean) {
+private fun ChatRow(chat: TelegramChat, downloadedFiles: Map<Int, String>, onClick: (TelegramChat) -> Unit, onPinChat: (TelegramChat, Boolean) -> Unit, pinned: Boolean) {
     val avatar = chat.avatarFileId?.let(downloadedFiles::get) ?: chat.avatarPath
+    var menuExpanded by remember(chat.id) { mutableStateOf(false) }
     Surface(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable { onClick(chat) },
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+            .combinedClickable(onClick = { onClick(chat) }, onLongClick = { menuExpanded = true }),
         color = if (pinned) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.42f) else MaterialTheme.colorScheme.surfaceContainerLow,
         shape = RoundedCornerShape(18.dp),
     ) {
@@ -161,6 +168,15 @@ private fun ChatRow(chat: TelegramChat, downloadedFiles: Map<Int, String>, onCli
                 Spacer(Modifier.width(8.dp))
                 Box(Modifier.defaultMinSize(minWidth = 24.dp, minHeight = 24.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
                     Text(chat.unreadCount.toString(), color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+            Box {
+                IconButton(onClick = { menuExpanded = true }) { Icon(Icons.Default.MoreVert, contentDescription = "Chat options") }
+                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                    DropdownMenuItem(
+                        text = { Text(if (pinned) "Unpin chat" else "Pin chat") },
+                        onClick = { menuExpanded = false; onPinChat(chat, !pinned) }
+                    )
                 }
             }
         }
