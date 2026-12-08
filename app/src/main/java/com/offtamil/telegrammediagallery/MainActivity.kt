@@ -162,7 +162,10 @@ class MainActivity : ComponentActivity() {
     chatTitle=chat?.title.orEmpty(),messages=messages,onBack={chat=null},
     onLoadMore={scope.launch{gateway.loadMoreMessages()}},
     onDownloadMedia={id->scope.launch{gateway.downloadMedia(id)}},
-    onLongPressMedia={pending=it},gateway=gateway,gridState=chatMediaGridState,listState=chatFilesListState,modifier=Modifier.padding(padding))
+    onLongPressMedia={pending=it},
+    onAddToFavourite={media->folders.addFavourite(media);revision++;Toast.makeText(context,"Added to Favourites",Toast.LENGTH_SHORT).show()},
+    onAddToFolder={media->pending=media;folderDialog=true},
+    gateway=gateway,gridState=chatMediaGridState,listState=chatFilesListState,modifier=Modifier.padding(padding))
    auth==TelegramAuthState.Ready -> TelegramChatsScreen(chats,
     {scope.launch{gateway.loadMoreChats()}},
     {c->scope.launch{gateway.openChat(c.id);chat=c}},
