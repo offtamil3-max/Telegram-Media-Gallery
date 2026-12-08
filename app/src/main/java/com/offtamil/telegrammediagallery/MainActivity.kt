@@ -69,6 +69,7 @@ class MainActivity : ComponentActivity() {
  val tdState by gateway.authorizationState.collectAsState()
  val chats by gateway.chats.collectAsState()
  val messages by gateway.chatMessages.collectAsState()
+ val downloadedFiles by gateway.downloadedFiles.collectAsState()
  val scope= rememberCoroutineScope()
  val missing=BuildConfig.TELEGRAM_API_ID<=0 || BuildConfig.TELEGRAM_API_HASH.isBlank()
  val auth=if(missing) TelegramAuthState.Error("Telegram API ID / API Hash are not configured in GitHub Actions secrets.") else tdState
@@ -120,6 +121,7 @@ class MainActivity : ComponentActivity() {
     {scope.launch{gateway.loadMoreChats()}},
     {c->chat=c;scope.launch{gateway.openChat(c.id)}},
     {scope.launch{gateway.refreshChats()}},
+    downloadedFiles,
     Modifier.padding(padding))
    else -> TelegramConnectionScreen(auth,
     {v->
