@@ -11,8 +11,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,6 +23,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import coil.compose.AsyncImage
 
 data class SavedTelegramMedia(val chatId:Long,val messageId:Long,val fileId:Int?,val thumbnailFileId:Int?,val mediaType:String,val title:String,val mimeType:String?,val dateUnix:Int,val size:Long){
@@ -61,20 +62,22 @@ class TelegramFolderStore(context:Context, accountId:String = "primary"){
  var revision by remember{mutableIntStateOf(0)}
  var openedMedia by remember{mutableStateOf<Long?>(null)}
  val screenScope= rememberCoroutineScope()
+ var isRefreshing by remember{mutableStateOf(false)}
  val downloaded by gateway.downloadedFiles.collectAsState()
  val names=remember(revision){listOf("Favourites")+store.folderNames()}
  val currentName=selected
  val saved=remember(revision,currentName){currentName?.let(store::contents).orEmpty()}
  val messages=remember(saved,downloaded){saved.map{it.toMessage(downloaded)}}
  val visual=remember(messages){messages.filter{it.mediaType in listOf("Photo","Video","Animation","VideoNote")}}
- Column(modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+ PullToRefreshBox(isRefreshing=isRefreshing,onRefresh={if(!isRefreshing)screenScope.launch{isRefreshing=true;try{revision++;gateway.refreshChats();delay(500)}finally{isRefreshing=false}}},modifier=modifier.fillMaxSize()){
+ Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
   if(currentName==null){
-   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){Text("Folders",style=MaterialTheme.typography.headlineMedium);Row(verticalAlignment=Alignment.CenterVertically){IconButton(onClick={revision++}){Icon(Icons.Default.Refresh,"Refresh folders")};TextButton(onClick=onCreateFolder){Text("+ New folder")}}}
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){Text("Folders",style=MaterialTheme.typography.headlineMedium);TextButton(onClick=onCreateFolder){Text("+ New folder")}}
    LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){items(names){n->val count=store.contents(n).size;Card(Modifier.fillMaxWidth().clickable{selected=n}){Row(Modifier.fillMaxWidth().padding(18.dp),horizontalArrangement=Arrangement.SpaceBetween){Text(n,style=MaterialTheme.typography.titleMedium);Text("$count items")}}}}
   }else{
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
     TextButton(onClick={selected=null;openedMedia=null;revision++}){Text("‹ Folders")}
-    Row(verticalAlignment=Alignment.CenterVertically){IconButton(onClick={revision++}){Icon(Icons.Default.Refresh,"Refresh saved media")};TextButton(onClick={store.clear(currentName);revision++}){Text("Clear Folder")}}
+    TextButton(onClick={store.clear(currentName);revision++}){Text("Clear Folder")}
    }
    Text(currentName,style=MaterialTheme.typography.titleLarge)
    if(saved.isEmpty()) Text("This folder is empty.")
@@ -101,6 +104,7 @@ class TelegramFolderStore(context:Context, accountId:String = "primary"){
     }
    }
   }
+ }
  }
  openedMedia?.let{id->
   val start=visual.indexOfFirst{it.id==id}.coerceAtLeast(0)
