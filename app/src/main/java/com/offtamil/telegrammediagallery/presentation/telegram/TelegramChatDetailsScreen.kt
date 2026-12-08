@@ -148,19 +148,17 @@ import kotlinx.coroutines.launch
  var actionsExpanded by remember { mutableStateOf(false) }
  Dialog(onDismissRequest={onDismiss(pager.currentPage)},properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)){
   Box(Modifier.fillMaxSize().background(Color.Black)){
-   Box(Modifier.align(Alignment.TopStart).padding(12.dp)) {
-    IconButton(onClick={actionsExpanded=true}) { Icon(Icons.Default.MoreVert, contentDescription="Media actions", tint=Color.White) }
-    DropdownMenu(expanded=actionsExpanded,onDismissRequest={actionsExpanded=false}) {
-     DropdownMenuItem(text={Text("Add to Favourites")},onClick={actionsExpanded=false;items.getOrNull(pager.currentPage)?.let(onAddToFavourite)})
-     DropdownMenuItem(text={Text("Add to Folder")},onClick={actionsExpanded=false;items.getOrNull(pager.currentPage)?.let(onAddToFolder)})
-    }
-   }
    HorizontalPager(state=pager,modifier=Modifier.fillMaxSize(),key={items[it].id}){page->val m=items[page];when{
-    m.mediaType=="Video"||m.mediaType=="VideoNote"->FullscreenTelegramVideo(m,gateway,page==pager.currentPage)
+    m.mediaType=="Video"||m.mediaType=="VideoNote"->FullscreenTelegramVideo(m,gateway,page==pager.currentPage,onAddToFavourite)
     m.localPath==null->Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator(color=Color.White);Text("Loading media…",Modifier.align(Alignment.BottomCenter).padding(48.dp),color=Color.White)}
     m.mediaType=="Photo"||m.mediaType=="Animation"->ZoomableTelegramImage(m)
     else->Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){Text("Preview unavailable",color=Color.White)}
    }}
+   items.getOrNull(pager.currentPage)?.let { current ->
+    TextButton(onClick={onAddToFavourite(current)},modifier=Modifier.align(Alignment.CenterEnd).padding(8.dp)) {
+     Text("♡ Save",color=Color.White)
+    }
+   }
    TextButton(onClick={onDismiss(pager.currentPage)},Modifier.align(Alignment.TopEnd).padding(12.dp)){Text("Close",color=Color.White)}
    Text("${pager.currentPage+1} / ${items.size}",Modifier.align(Alignment.BottomCenter).padding(18.dp),color=Color.White)
   }
@@ -174,11 +172,11 @@ import kotlinx.coroutines.launch
   AsyncImage(File(m.localPath!!),m.fileName?:"Telegram image",Modifier.fillMaxSize().graphicsLayer{scaleX=scale;scaleY=scale;translationX=pan.x.coerceIn(-maxX,maxX);translationY=pan.y.coerceIn(-maxY,maxY)}.transformable(rememberTransformableState{z,p,_->scale=(scale*z).coerceIn(1f,5f);pan=if(scale<=1.01f)Offset.Zero else Offset((pan.x+p.x).coerceIn(-constraints.maxWidth*(scale-1f)/2f,constraints.maxWidth*(scale-1f)/2f),(pan.y+p.y).coerceIn(-constraints.maxHeight*(scale-1f)/2f,constraints.maxHeight*(scale-1f)/2f))},canPan={scale>1.01f}),contentScale=if(scale>1.01f)ContentScale.Crop else ContentScale.Fit)
  }
 }
-@Composable private fun FullscreenTelegramVideo(m:TelegramMessage,gateway:NativeTdLibGateway,active:Boolean){
+@Composable private fun FullscreenTelegramVideo(m:TelegramMessage,gateway:NativeTdLibGateway,active:Boolean,onAddToFavourite:(TelegramMessage)->Unit){
  val server=remember(m.id,m.fileId){val id=m.fileId;if(id==null||id<=0)null else runCatching{LocalTelegramStreamingServer(gateway = gateway, fileId = id, fileSizeBytes = m.fileSizeBytes, mimeType = m.mimeType).also{it.start()}}.getOrNull()}
- if(server==null)Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){Text("Unable to start Telegram video stream",color=Color.White)}else LocalHttpTelegramVideoPlayer(m,gateway,server,active)
+ if(server==null)Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){Text("Unable to start Telegram video stream",color=Color.White)}else LocalHttpTelegramVideoPlayer(m,gateway,server,active,onAddToFavourite)
 }
-@Composable private fun LocalHttpTelegramVideoPlayer(m:TelegramMessage,gateway:NativeTdLibGateway,server:LocalTelegramStreamingServer,active:Boolean){
+@Composable private fun LocalHttpTelegramVideoPlayer(m:TelegramMessage,gateway:NativeTdLibGateway,server:LocalTelegramStreamingServer,active:Boolean,onAddToFavourite:(TelegramMessage)->Unit){
  val context=LocalContext.current
  val configuration=LocalConfiguration.current
  val isLandscape=configuration.orientation==Configuration.ORIENTATION_LANDSCAPE
@@ -210,6 +208,7 @@ import kotlinx.coroutines.launch
  }
  LaunchedEffect(player,active){if(active)player.play()else player.pause()}
  DisposableEffect(player,server){onDispose{player.release();server.close();m.fileId?.let(gateway::deleteTemporaryMedia)}}
+ Box(Modifier.fillMaxSize()) {
  AndroidView(
   factory={ctx->PlayerView(ctx).apply{
    this.player=player
@@ -226,6 +225,10 @@ import kotlinx.coroutines.launch
   },
   modifier=Modifier.fillMaxSize()
  )
+ TextButton(onClick={onAddToFavourite(m)},modifier=Modifier.align(Alignment.CenterEnd).padding(8.dp)) {
+  Text("♡ Save",color=Color.White)
+ }
+ }
 }
 
 
