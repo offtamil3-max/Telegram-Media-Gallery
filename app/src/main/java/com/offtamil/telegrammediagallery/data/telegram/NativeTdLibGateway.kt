@@ -364,6 +364,13 @@ class NativeTdLibGateway : TdLibGateway {
     }
 
 
+    suspend fun refreshChats() {
+        if (mutableAuthorizationState.value != TelegramAuthState.Ready) return
+        chatCache.clear()
+        mutableChats.value = emptyList()
+        send(TdApi.LoadChats(TdApi.ChatListMain(), 100))
+    }
+
     override suspend fun loadMoreChats(limit: Int) {
         if (mutableAuthorizationState.value != TelegramAuthState.Ready) return
         send(TdApi.LoadChats(TdApi.ChatListMain(), limit.coerceIn(1, 100)))
