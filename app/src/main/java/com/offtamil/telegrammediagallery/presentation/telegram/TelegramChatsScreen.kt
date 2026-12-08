@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -43,11 +44,12 @@ fun TelegramChatsScreen(
     onRefresh: () -> Unit,
     downloadedFiles: Map<Int, String>,
     modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
 ) {
     var query by remember { mutableStateOf("") }
     var isRefreshing by remember { mutableStateOf(false) }
     val refreshScope = rememberCoroutineScope()
-    val listState = rememberLazyListState()
+    // Hoisted by MainActivity to retain position while a chat is open.
     val pinned = remember(chats) { chats.filter { it.isPinned }.take(10) }
     val ordinary = remember(chats, pinned) { chats.filterNot { chat -> pinned.any { it.id == chat.id } } }
     val filteredPinned = remember(pinned, query) { pinned.filter { it.title.contains(query, true) } }
