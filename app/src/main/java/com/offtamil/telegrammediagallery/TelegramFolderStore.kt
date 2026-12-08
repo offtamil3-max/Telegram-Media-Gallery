@@ -50,6 +50,7 @@ class TelegramFolderStore(context:Context, accountId:String = "primary"){
  fun clear(name:String)=write(if(name=="Favourites")"favourites" else "folder:$name",JSONArray())
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable fun TelegramFoldersScreen(
  store:TelegramFolderStore,
  gateway:NativeTdLibGateway,
