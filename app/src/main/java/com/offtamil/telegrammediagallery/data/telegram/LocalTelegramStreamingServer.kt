@@ -109,7 +109,7 @@ class LocalTelegramStreamingServer(
                 val status = if (rangeHeader == null) "200 OK" else "206 Partial Content"
                 val response = buildString {
                     append("HTTP/1.1 $status\r\n")
-                    append("Content-Type: ${mimeType?.takeIf { it.isNotBlank() } ?: "video/mp4"}\r\n")
+                    append("Content-Type: ${mimeType?.takeIf { it.isNotBlank() } ?: "application/octet-stream"}\r\n")
                     append("Accept-Ranges: bytes\r\n")
                     append("Content-Length: $contentLength\r\n")
                     if (rangeHeader != null) append("Content-Range: bytes $start-$end/$fileSizeBytes\r\n")
