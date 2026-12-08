@@ -21,6 +21,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -58,7 +59,7 @@ import java.util.Date
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
-@Composable fun TelegramChatDetailsScreen(chatTitle:String,messages:List<TelegramMessage>,onBack:()->Unit,onLoadMore:()->Unit,onDownloadMedia:(Int)->Unit,onLongPressMedia:(TelegramMessage)->Unit,gateway:NativeTdLibGateway,gridState:LazyGridState,listState:LazyListState,modifier:Modifier=Modifier) {
+@Composable fun TelegramChatDetailsScreen(chatTitle:String,messages:List<TelegramMessage>,onBack:()->Unit,onLoadMore:()->Unit,onDownloadMedia:(Int)->Unit,onLongPressMedia:(TelegramMessage)->Unit,onAddToFavourite:(TelegramMessage)->Unit,onAddToFolder:(TelegramMessage)->Unit,gateway:NativeTdLibGateway,gridState:LazyGridState,listState:LazyListState,modifier:Modifier=Modifier) {
  val filters=listOf("All","Photo","Video","Audio","Document","Animation","VoiceNote")
  var filter by rememberSaveable{mutableStateOf("All")}
  var selected by rememberSaveable{mutableStateOf<Long?>(null)}
@@ -119,6 +120,8 @@ import kotlinx.coroutines.launch
    items=visual,
    initialPage=startIndex,
    onRequestDownload=onDownloadMedia,
+   onAddToFavourite=onAddToFavourite,
+   onAddToFolder=onAddToFolder,
    gateway=gateway,
    onPageChanged={ page -> viewerPage=page; visual.getOrNull(page)?.let { current -> selected = current.id } },
    onDismiss={ currentPage ->
@@ -139,11 +142,19 @@ import kotlinx.coroutines.launch
   if(m.mediaType=="Video"||m.mediaType=="VideoNote")Text("▶",Modifier.align(Alignment.BottomEnd).padding(8.dp).background(Color.Black.copy(alpha=.7f)).padding(6.dp),color=Color.White)
  }
 }
-@Composable private fun FullscreenTelegramMediaViewer(items:List<TelegramMessage>,initialPage:Int,onRequestDownload:(Int)->Unit,gateway:NativeTdLibGateway,onPageChanged:(Int)->Unit,onDismiss:(Int)->Unit){
+@Composable private fun FullscreenTelegramMediaViewer(items:List<TelegramMessage>,initialPage:Int,onRequestDownload:(Int)->Unit,onAddToFavourite:(TelegramMessage)->Unit,onAddToFolder:(TelegramMessage)->Unit,gateway:NativeTdLibGateway,onPageChanged:(Int)->Unit,onDismiss:(Int)->Unit){
  val pager=rememberPagerState(initialPage=initialPage,pageCount={items.size})
  LaunchedEffect(pager.currentPage,items){onPageChanged(pager.currentPage);for(i in pager.currentPage-1..pager.currentPage+1)items.getOrNull(i)?.let{if(it.mediaType!="Video"&&it.mediaType!="VideoNote")it.fileId?.let(onRequestDownload)}}
+ var actionsExpanded by remember { mutableStateOf(false) }
  Dialog(onDismissRequest={onDismiss(pager.currentPage)},properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)){
   Box(Modifier.fillMaxSize().background(Color.Black)){
+   Box(Modifier.align(Alignment.TopStart).padding(12.dp)) {
+    IconButton(onClick={actionsExpanded=true}) { Icon(Icons.Default.MoreVert, contentDescription="Media actions", tint=Color.White) }
+    DropdownMenu(expanded=actionsExpanded,onDismissRequest={actionsExpanded=false}) {
+     DropdownMenuItem(text={Text("Add to Favourites")},onClick={actionsExpanded=false;items.getOrNull(pager.currentPage)?.let(onAddToFavourite)})
+     DropdownMenuItem(text={Text("Add to Folder")},onClick={actionsExpanded=false;items.getOrNull(pager.currentPage)?.let(onAddToFolder)})
+    }
+   }
    HorizontalPager(state=pager,modifier=Modifier.fillMaxSize(),key={items[it].id}){page->val m=items[page];when{
     m.mediaType=="Video"||m.mediaType=="VideoNote"->FullscreenTelegramVideo(m,gateway,page==pager.currentPage)
     m.localPath==null->Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator(color=Color.White);Text("Loading media…",Modifier.align(Alignment.BottomCenter).padding(48.dp),color=Color.White)}
@@ -221,5 +232,5 @@ import kotlinx.coroutines.launch
 @Composable
 fun FolderMediaViewerBridge(items:List<TelegramMessage>,initialPage:Int,gateway:NativeTdLibGateway,onShare:(TelegramMessage)->Unit,onDismiss:()->Unit){
  val scope= rememberCoroutineScope()
- FullscreenTelegramMediaViewer(items,initialPage,{id->scope.launch{gateway.downloadMedia(id)}},gateway,{}, { _ -> onDismiss() })
+ FullscreenTelegramMediaViewer(items,initialPage,{id->scope.launch{gateway.downloadMedia(id)}},{},{},gateway,{}, { _ -> onDismiss() })
 }
