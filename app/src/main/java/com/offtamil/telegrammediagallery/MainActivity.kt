@@ -76,7 +76,7 @@ class MainActivity : ComponentActivity() {
  LaunchedEffect(activeId,missing) { if(!missing) gateway.initialize(TdLibParameters(
   apiId=BuildConfig.TELEGRAM_API_ID, apiHash=BuildConfig.TELEGRAM_API_HASH,
   databaseDirectory=context.getDir("tdlib_$activeId",Context.MODE_PRIVATE).absolutePath,
-  filesDirectory=context.getDir("telegram_media_$activeId",Context.MODE_PRIVATE).absolutePath, useFileDatabase=false,
+  filesDirectory=context.getDir("telegram_media_$activeId",Context.MODE_PRIVATE).absolutePath, useFileDatabase=true,
   systemLanguageCode=java.util.Locale.getDefault().toLanguageTag(), deviceModel=android.os.Build.MODEL ?: "Android",
   applicationVersion=BuildConfig.VERSION_NAME
  )) }
