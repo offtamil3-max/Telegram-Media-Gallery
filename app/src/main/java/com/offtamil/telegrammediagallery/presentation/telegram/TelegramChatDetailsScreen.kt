@@ -208,7 +208,6 @@ import kotlinx.coroutines.launch
  }
  LaunchedEffect(player,active){if(active)player.play()else player.pause()}
  DisposableEffect(player,server){onDispose{player.release();server.close();m.fileId?.let(gateway::deleteTemporaryMedia)}}
- Box(Modifier.fillMaxSize()) {
  AndroidView(
   factory={ctx->PlayerView(ctx).apply{
    this.player=player
@@ -225,10 +224,6 @@ import kotlinx.coroutines.launch
   },
   modifier=Modifier.fillMaxSize()
  )
- TextButton(onClick={onAddToFavourite(m)},modifier=Modifier.align(Alignment.CenterEnd).padding(8.dp)) {
-  Text("♡ Save",color=Color.White)
- }
- }
 }
 
 
