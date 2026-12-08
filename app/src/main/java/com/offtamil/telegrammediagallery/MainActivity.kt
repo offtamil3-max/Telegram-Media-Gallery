@@ -167,6 +167,13 @@ class MainActivity : ComponentActivity() {
     {scope.launch{gateway.loadMoreChats()}},
     {c->scope.launch{gateway.openChat(c.id);chat=c}},
     {scope.launch{gateway.refreshChats()}},
+    {target, shouldPin ->
+     if (shouldPin && chats.count { it.isPinned } >= 10) {
+      Toast.makeText(context, "You can pin up to 10 chats.", Toast.LENGTH_SHORT).show()
+     } else {
+      gateway.setChatPinned(target.id, shouldPin)
+     }
+    },
     downloadedFiles,
     Modifier.padding(padding),
     listState=chatsListState)
