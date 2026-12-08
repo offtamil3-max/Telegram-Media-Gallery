@@ -33,6 +33,8 @@ import com.offtamil.telegrammediagallery.presentation.telegram.TelegramConnectio
 import com.offtamil.telegrammediagallery.presentation.telegram.TelegramChatsScreen
 import com.offtamil.telegrammediagallery.presentation.telegram.TelegramChatDetailsScreen
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.distinctUntilChanged
+import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
@@ -88,20 +90,51 @@ class MainActivity : ComponentActivity() {
  val chatMediaGridState = rememberLazyGridState()
  val chatFilesListState = rememberLazyListState()
  var chat by remember { mutableStateOf<TelegramChat?>(null) }
- var lastOpenedChatId by remember { mutableStateOf<Long?>(null) }
+ val navigationPrefs = remember(activeId) { context.getSharedPreferences("telegram_chat_navigation_$activeId", Context.MODE_PRIVATE) }
  var pending by remember { mutableStateOf<TelegramMessage?>(null) }
  var folderDialog by remember { mutableStateOf(false) }
  var folderName by remember { mutableStateOf("") }
  var revision by remember { mutableIntStateOf(0) }
+ LaunchedEffect(chat?.id, activeId) {
+  val chatId = chat?.id ?: return@LaunchedEffect
+  // Wait until TDLib has opened this chat before restoring its saved position.
+  withTimeoutOrNull(12_000) {
+   snapshotFlow { gateway.activeChatId.value to messages.size }
+    .first { it.first == chatId && it.second > 0 }
+  }
+  val gridIndex = navigationPrefs.getInt("grid_${chatId}_index", 0)
+  val gridOffset = navigationPrefs.getInt("grid_${chatId}_offset", 0)
+  val filesIndex = navigationPrefs.getInt("files_${chatId}_index", 0)
+  val filesOffset = navigationPrefs.getInt("files_${chatId}_offset", 0)
+  chatMediaGridState.scrollToItem(gridIndex, gridOffset)
+  chatFilesListState.scrollToItem(filesIndex, filesOffset)
+  kotlinx.coroutines.coroutineScope {
+   launch {
+    snapshotFlow { chatMediaGridState.firstVisibleItemIndex to chatMediaGridState.firstVisibleItemScrollOffset }
+     .distinctUntilChanged().collect { (index, offset) ->
+      navigationPrefs.edit().putInt("grid_${chatId}_index", index).putInt("grid_${chatId}_offset", offset).apply()
+     }
+   }
+   launch {
+    snapshotFlow { chatFilesListState.firstVisibleItemIndex to chatFilesListState.firstVisibleItemScrollOffset }
+     .distinctUntilChanged().collect { (index, offset) ->
+      navigationPrefs.edit().putInt("files_${chatId}_index", index).putInt("files_${chatId}_offset", offset).apply()
+     }
+   }
+  }
+ }
  BackHandler(enabled = chat != null || tab != 0 || pending != null || folderDialog) {
   when {
    folderDialog -> { folderDialog=false; folderName="" }
    pending != null -> pending=null
    chat != null -> {
     // Android system Back intentionally starts the next visit at the top.
+    val leavingChatId = chat?.id
+    if (leavingChatId != null) navigationPrefs.edit()
+     .remove("grid_${leavingChatId}_index").remove("grid_${leavingChatId}_offset")
+     .remove("files_${leavingChatId}_index").remove("files_${leavingChatId}_offset").apply()
     chat=null
-    lastOpenedChatId=null
-    scope.launch { chatsListState.scrollToItem(0); chatMediaGridState.scrollToItem(0); chatFilesListState.scrollToItem(0) }
+    scope.launch { chatMediaGridState.scrollToItem(0); chatFilesListState.scrollToItem(0) }
    }
    tab != 0 -> tab=0
   }
@@ -131,12 +164,7 @@ class MainActivity : ComponentActivity() {
     onLongPressMedia={pending=it},gateway=gateway,gridState=chatMediaGridState,listState=chatFilesListState,modifier=Modifier.padding(padding))
    auth==TelegramAuthState.Ready -> TelegramChatsScreen(chats,
     {scope.launch{gateway.loadMoreChats()}},
-    {c->
-     if(lastOpenedChatId!=c.id){scope.launch{chatMediaGridState.scrollToItem(0);chatFilesListState.scrollToItem(0)}}
-     lastOpenedChatId=c.id
-     chat=c
-     scope.launch{gateway.openChat(c.id)}
-    },
+    {c->chat=c;scope.launch{gateway.openChat(c.id)}},
     {scope.launch{gateway.refreshChats()}},
     downloadedFiles,
     Modifier.padding(padding),
