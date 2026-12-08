@@ -1,35 +1,35 @@
 package com.offtamil.telegrammediagallery.presentation.telegram
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.snapshotFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
+import java.io.File
+import kotlinx.coroutines.flow.distinctUntilChanged
 import com.offtamil.telegrammediagallery.domain.model.TelegramChat
 
 @Composable
@@ -38,13 +38,15 @@ fun TelegramChatsScreen(
     onLoadMore: () -> Unit,
     onChatClick: (TelegramChat) -> Unit,
     onRefresh: () -> Unit,
+    downloadedFiles: Map<Int, String>,
     modifier: Modifier = Modifier,
 ) {
     var query by remember { mutableStateOf("") }
-    val filtered = remember(chats, query) {
-        if (query.isBlank()) chats else chats.filter { it.title.contains(query, ignoreCase = true) }
-    }
     val listState = rememberLazyListState()
+    val pinned = remember(chats) { chats.filter { it.isPinned }.take(10) }
+    val ordinary = remember(chats, pinned) { chats.filterNot { chat -> pinned.any { it.id == chat.id } } }
+    val filteredPinned = remember(pinned, query) { pinned.filter { it.title.contains(query, true) } }
+    val filteredOrdinary = remember(ordinary, query) { ordinary.filter { it.title.contains(query, true) } }
 
     LaunchedEffect(listState, chats.size, query) {
         var requestedForCount = -1
@@ -62,54 +64,88 @@ fun TelegramChatsScreen(
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Telegram chats", style = MaterialTheme.typography.headlineMedium); IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, contentDescription = "Refresh chats") } }
-                Text(
-                    "${chats.size} chats loaded from your Telegram account",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Search chats and channels") },
-                    singleLine = true,
-                )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Messages", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    Text("${chats.size} chats and channels", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, contentDescription = "Refresh chats") }
             }
         }
-        if (filtered.isEmpty()) {
+        item {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                shape = RoundedCornerShape(18.dp),
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                placeholder = { Text("Search chats and channels") },
+            )
+        }
+        if (filteredPinned.isNotEmpty()) {
             item {
-                Text(
-                    if (chats.isEmpty()) "Loading your chats… If this stays empty, check your internet connection."
-                    else "No chats match your search.",
-                    modifier = Modifier.padding(vertical = 20.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Pinned", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.width(8.dp))
+                    Text("${filteredPinned.size}/10", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
-        } else {
-            items(filtered, key = { it.id }) { chat ->
-                Card(
-                    modifier = Modifier.fillMaxWidth().clickable { onChatClick(chat) },
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Text(chat.title, style = MaterialTheme.typography.titleMedium)
-                        Text(chat.kind, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                        if (chat.lastMessagePreview.isNotBlank()) {
-                            Text(chat.lastMessagePreview, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        if (chat.unreadCount > 0) {
-                            Text("${chat.unreadCount} unread", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
-                        }
-                    }
+            items(filteredPinned, key = { "pinned-${it.id}" }) { chat ->
+                ChatRow(chat, downloadedFiles, onChatClick, pinned = true)
+            }
+        }
+        if (filteredOrdinary.isNotEmpty()) {
+            item {
+                Text(if (filteredPinned.isEmpty()) "Chats & Channels" else "All chats", Modifier.padding(top = 12.dp, bottom = 2.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            }
+            items(filteredOrdinary, key = { "chat-${it.id}" }) { chat ->
+                ChatRow(chat, downloadedFiles, onChatClick, pinned = false)
+            }
+        }
+        if (filteredPinned.isEmpty() && filteredOrdinary.isEmpty()) {
+            item {
+                Box(Modifier.fillMaxWidth().padding(vertical = 44.dp), contentAlignment = Alignment.Center) {
+                    Text(if (chats.isEmpty()) "Connecting to Telegram…" else "No chats match your search.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChatRow(chat: TelegramChat, downloadedFiles: Map<Int, String>, onClick: (TelegramChat) -> Unit, pinned: Boolean) {
+    val avatar = chat.avatarFileId?.let(downloadedFiles::get) ?: chat.avatarPath
+    Surface(
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable { onClick(chat) },
+        color = if (pinned) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.42f) else MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(18.dp),
+    ) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(54.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+                if (!avatar.isNullOrBlank() && File(avatar).exists()) {
+                    AsyncImage(File(avatar), chat.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                } else {
+                    Text(chat.title.trim().take(1).uppercase().ifBlank { "T" }, color = MaterialTheme.colorScheme.onPrimaryContainer, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(chat.title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (pinned) Text("PIN", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                }
+                Text(chat.kind, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                if (chat.lastMessagePreview.isNotBlank()) Text(chat.lastMessagePreview, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (chat.unreadCount > 0) {
+                Spacer(Modifier.width(8.dp))
+                Box(Modifier.defaultMinSize(minWidth = 24.dp, minHeight = 24.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
+                    Text(chat.unreadCount.toString(), color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
