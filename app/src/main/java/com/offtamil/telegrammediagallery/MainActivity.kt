@@ -1,14 +1,13 @@
 package com.offtamil.telegrammediagallery
-import android.os.Bundle
+
+import android.content.Context
 import android.content.Intent
+import android.os.Bundle
 import android.widget.Toast
-import androidx.core.content.FileProvider
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
-import java.io.File
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.core.content.FileProvider
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -16,6 +15,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -30,30 +30,52 @@ import com.offtamil.telegrammediagallery.domain.model.TelegramMessage
 import com.offtamil.telegrammediagallery.presentation.telegram.TelegramConnectionScreen
 import com.offtamil.telegrammediagallery.presentation.telegram.TelegramChatsScreen
 import com.offtamil.telegrammediagallery.presentation.telegram.TelegramChatDetailsScreen
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.util.UUID
+
+data class TelegramAccountEntry(val id:String,val label:String)
 
 class MainActivity : ComponentActivity() {
  override fun onCreate(savedInstanceState: Bundle?) {
   super.onCreate(savedInstanceState)
-  cacheDir.resolve("telegram-media-cache").mkdirs()
   setContent { MaterialTheme { Surface(Modifier.fillMaxSize(), color=MaterialTheme.colorScheme.background) { TelegramMediaGalleryApp() } } }
  }
 }
 
 @Composable private fun TelegramMediaGalleryApp() {
  val context=LocalContext.current
- val gateway= remember { NativeTdLibGateway() }
- val folders= remember { TelegramFolderStore(context) }
+ val accountPrefs= remember { context.getSharedPreferences("telegram_accounts",Context.MODE_PRIVATE) }
+ val accounts= remember {
+  mutableStateListOf<TelegramAccountEntry>().apply {
+   val saved=runCatching{JSONArray(accountPrefs.getString("accounts","[]"))}.getOrDefault(JSONArray())
+   for(i in 0 until saved.length()) runCatching { saved.getJSONObject(i).let{add(TelegramAccountEntry(it.getString("id"),it.getString("label")))} }
+   if(isEmpty()) add(TelegramAccountEntry("primary","Telegram account 1"))
+  }
+ }
+ fun persistAccounts() {
+  val array=JSONArray()
+  accounts.forEach{array.put(JSONObject().put("id",it.id).put("label",it.label))}
+  accountPrefs.edit().putString("accounts",array.toString()).apply()
+ }
+ var activeId by rememberSaveable { mutableStateOf(accounts.first().id) }
+ val gateways= remember { mutableStateMapOf<String,NativeTdLibGateway>() }
+ val gateway=remember(activeId){gateways.getOrPut(activeId){NativeTdLibGateway()}}
+ val folders=remember(activeId){TelegramFolderStore(context,activeId)}
  val tdState by gateway.authorizationState.collectAsState()
  val chats by gateway.chats.collectAsState()
  val messages by gateway.chatMessages.collectAsState()
  val scope= rememberCoroutineScope()
  val missing=BuildConfig.TELEGRAM_API_ID<=0 || BuildConfig.TELEGRAM_API_HASH.isBlank()
  val auth=if(missing) TelegramAuthState.Error("Telegram API ID / API Hash are not configured in GitHub Actions secrets.") else tdState
- LaunchedEffect(missing) { if(!missing) gateway.initialize(TdLibParameters(
+ LaunchedEffect(activeId,missing) { if(!missing) gateway.initialize(TdLibParameters(
   apiId=BuildConfig.TELEGRAM_API_ID, apiHash=BuildConfig.TELEGRAM_API_HASH,
-  databaseDirectory=context.getDir("tdlib",android.content.Context.MODE_PRIVATE).absolutePath,
-  filesDirectory=context.cacheDir.resolve("telegram-media-cache").absolutePath, useFileDatabase=false,
+  databaseDirectory=context.getDir("tdlib_$activeId",Context.MODE_PRIVATE).absolutePath,
+  filesDirectory=context.getDir("telegram_media_$activeId",Context.MODE_PRIVATE).absolutePath, useFileDatabase=false,
   systemLanguageCode=java.util.Locale.getDefault().toLanguageTag(), deviceModel=android.os.Build.MODEL ?: "Android",
   applicationVersion=BuildConfig.VERSION_NAME
  )) }
@@ -62,31 +84,53 @@ class MainActivity : ComponentActivity() {
  var pending by remember { mutableStateOf<TelegramMessage?>(null) }
  var folderDialog by remember { mutableStateOf(false) }
  var folderName by remember { mutableStateOf("") }
+ var revision by remember { mutableIntStateOf(0) }
  BackHandler(enabled = chat != null || tab != 0 || pending != null || folderDialog) {
   when {
-   folderDialog -> {
-    folderDialog = false
-    folderName = ""
-   }
-   pending != null -> pending = null
-   chat != null -> chat = null
-   tab != 0 -> tab = 0
+   folderDialog -> { folderDialog=false; folderName="" }
+   pending != null -> pending=null
+   chat != null -> chat=null
+   tab != 0 -> tab=0
   }
  }
- var revision by remember { mutableIntStateOf(0) }
  Scaffold(bottomBar={ NavigationBar {
-  NavigationBarItem(selected=tab==0,onClick={tab=0},icon={Icon(Icons.Default.Send,"Telegram")},label={Text("Telegram")})
+  NavigationBarItem(selected=tab==0,onClick={tab=0;chat=null},icon={Icon(Icons.Default.Send,"Telegram")},label={Text("Telegram")})
   NavigationBarItem(selected=tab==1,onClick={tab=1;chat=null},icon={Icon(Icons.Default.Folder,"Folder")},label={Text("Folder")})
+  NavigationBarItem(selected=tab==2,onClick={tab=2;chat=null},icon={Icon(Icons.Default.Settings,"Settings")},label={Text("Settings")})
  }}) { padding ->
-  if(tab==1) key(revision) { TelegramFoldersScreen(store=folders,gateway=gateway,modifier=Modifier.padding(padding),onCreateFolder={folderDialog=true},onShare={media->scope.launch{shareSavedMedia(context,gateway,media,true)}},onOpenFile={media->scope.launch{shareSavedMedia(context,gateway,media,false)}}) }
-  else if(auth==TelegramAuthState.Ready && chat!=null) TelegramChatDetailsScreen(
-   chatTitle=chat?.title.orEmpty(),messages=messages,onBack={chat=null},
-   onLoadMore={scope.launch{gateway.loadMoreMessages()}},
-   onDownloadMedia={id->scope.launch{gateway.downloadMedia(id)}},
-   onLongPressMedia={pending=it},gateway=gateway,modifier=Modifier.padding(padding)
-  )
-  else if(auth==TelegramAuthState.Ready) TelegramChatsScreen(chats,{scope.launch{gateway.loadMoreChats()}},{c->chat=c;scope.launch{gateway.openChat(c.id)}},Modifier.padding(padding))
-  else TelegramConnectionScreen(auth,{v->scope.launch{runCatching{gateway.setPhoneNumber(v)}}},{v->scope.launch{runCatching{gateway.checkAuthenticationCode(v)}}},{v->scope.launch{runCatching{gateway.checkAuthenticationPassword(v)}}},Modifier.padding(padding))
+  when {
+   tab==2 -> AccountSettingsScreen(accounts,activeId,
+    onSelect={id->activeId=id;chat=null},
+    onAdd={
+     val id=UUID.randomUUID().toString()
+     accounts.add(TelegramAccountEntry(id,"Telegram account ${accounts.size+1}"))
+     persistAccounts()
+     activeId=id
+     chat=null
+    },
+    onConnect={tab=0;chat=null},
+    modifier=Modifier.padding(padding))
+   tab==1 -> key(activeId,revision) { TelegramFoldersScreen(store=folders,gateway=gateway,modifier=Modifier.padding(padding),onCreateFolder={folderDialog=true},onShare={media->scope.launch{shareSavedMedia(context,gateway,media,true)}},onOpenFile={media->scope.launch{shareSavedMedia(context,gateway,media,false)}}) }
+   auth==TelegramAuthState.Ready && chat!=null -> TelegramChatDetailsScreen(
+    chatTitle=chat?.title.orEmpty(),messages=messages,onBack={chat=null},
+    onLoadMore={scope.launch{gateway.loadMoreMessages()}},
+    onDownloadMedia={id->scope.launch{gateway.downloadMedia(id)}},
+    onLongPressMedia={pending=it},gateway=gateway,modifier=Modifier.padding(padding))
+   auth==TelegramAuthState.Ready -> TelegramChatsScreen(chats,
+    {scope.launch{gateway.loadMoreChats()}},
+    {c->chat=c;scope.launch{gateway.openChat(c.id)}},
+    {scope.launch{gateway.refreshChats()}},
+    Modifier.padding(padding))
+   else -> TelegramConnectionScreen(auth,
+    {v->
+     val index=accounts.indexOfFirst{it.id==activeId}
+     if(index>=0){accounts[index]=accounts[index].copy(label=v);persistAccounts()}
+     scope.launch{runCatching{gateway.setPhoneNumber(v)}}
+    },
+    {v->scope.launch{runCatching{gateway.checkAuthenticationCode(v)}}},
+    {v->scope.launch{runCatching{gateway.checkAuthenticationPassword(v)}}},
+    Modifier.padding(padding))
+  }
  }
  pending?.let { media ->
   AlertDialog(onDismissRequest={pending=null},title={Text("Media options")},text={Text("Choose an action for this Telegram ${media.mediaType.lowercase()}.")},
@@ -102,20 +146,38 @@ class MainActivity : ComponentActivity() {
   dismissButton={TextButton(onClick={folderDialog=false;pending=null;folderName=""}){Text("Cancel")}})
 }
 
-private suspend fun shareSavedMedia(context: android.content.Context, gateway: NativeTdLibGateway, media: TelegramMessage, share: Boolean) {
- val id = media.fileId
- if (id == null || id <= 0) { Toast.makeText(context, "This item has no downloadable file.", Toast.LENGTH_SHORT).show(); return }
- gateway.downloadMedia(id)
- val path = withTimeoutOrNull(120_000) { gateway.downloadedFiles.first { it.containsKey(id) }[id] }
- if (path.isNullOrBlank()) { Toast.makeText(context, "File is still downloading. Please try again.", Toast.LENGTH_LONG).show(); return }
- val file = File(path)
- if (!file.exists()) { Toast.makeText(context, "Downloaded file is not available.", Toast.LENGTH_SHORT).show(); return }
- val uri = FileProvider.getUriForFile(context, BuildConfig.APPLICATION_ID + ".fileprovider", file)
- val mime = media.mimeType?.takeIf { it.isNotBlank() && it != "image/*" } ?: when (media.mediaType) {
-  "Photo" -> "image/jpeg"; "Video", "VideoNote" -> "video/*"; "Audio", "VoiceNote" -> "audio/*"; else -> "*/*"
+@Composable private fun AccountSettingsScreen(
+ accounts:List<TelegramAccountEntry>,activeId:String,onSelect:(String)->Unit,onAdd:()->Unit,onConnect:()->Unit,modifier:Modifier=Modifier
+){
+ Column(modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
+  Text("Settings",style=MaterialTheme.typography.headlineMedium)
+  Text("Account switch",style=MaterialTheme.typography.titleMedium)
+  Text("Each account uses its own Telegram session, saved folders and favourites.",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+  LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)){
+   items(accounts,key={it.id}){account->
+    Card(Modifier.fillMaxWidth().clickable{onSelect(account.id)},colors=CardDefaults.cardColors(containerColor=if(account.id==activeId)MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer)){
+     Row(Modifier.fillMaxWidth().padding(16.dp),horizontalArrangement=Arrangement.SpaceBetween){
+      Column(Modifier.weight(1f)){Text(account.label,style=MaterialTheme.typography.titleMedium);Text(if(account.id==activeId)"Selected account" else "Tap to switch",style=MaterialTheme.typography.bodySmall)}
+      if(account.id==activeId)Text("Active",color=MaterialTheme.colorScheme.primary)
+     }
+    }
+   }
+  }
+  Button(onClick=onAdd,modifier=Modifier.fillMaxWidth()){Text("＋ Add Telegram account")}
+  OutlinedButton(onClick=onConnect,modifier=Modifier.fillMaxWidth()){Text("Connect / Open selected account")}
  }
- val intent = if (share) Intent(Intent.ACTION_SEND).apply { type = mime; putExtra(Intent.EXTRA_STREAM, uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
- else Intent(Intent.ACTION_VIEW).apply { setDataAndType(uri, mime); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
- runCatching { context.startActivity(if (share) Intent.createChooser(intent, "Share Telegram media") else intent) }
-  .onFailure { Toast.makeText(context, "No app can open this file.", Toast.LENGTH_SHORT).show() }
+}
+
+private suspend fun shareSavedMedia(context: Context, gateway: NativeTdLibGateway, media: TelegramMessage, share: Boolean) {
+ val id=media.fileId
+ if(id==null||id<=0){Toast.makeText(context,"This item has no downloadable file.",Toast.LENGTH_SHORT).show();return}
+ gateway.downloadMedia(id)
+ val path=withTimeoutOrNull(120_000){gateway.downloadedFiles.first{it.containsKey(id)}[id]}
+ if(path.isNullOrBlank()){Toast.makeText(context,"File is still downloading. Please try again.",Toast.LENGTH_LONG).show();return}
+ val file=File(path)
+ if(!file.exists()){Toast.makeText(context,"Downloaded file is not available.",Toast.LENGTH_SHORT).show();return}
+ val uri=FileProvider.getUriForFile(context,BuildConfig.APPLICATION_ID+".fileprovider",file)
+ val mime=media.mimeType?.takeIf{it.isNotBlank()&&it!="image/*"}?:when(media.mediaType){"Photo"->"image/jpeg";"Video","VideoNote"->"video/*";"Audio","VoiceNote"->"audio/*";else->"*/*"}
+ val intent=if(share)Intent(Intent.ACTION_SEND).apply{type=mime;putExtra(Intent.EXTRA_STREAM,uri);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)}else Intent(Intent.ACTION_VIEW).apply{setDataAndType(uri,mime);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)}
+ runCatching{context.startActivity(if(share)Intent.createChooser(intent,"Share Telegram media")else intent)}.onFailure{Toast.makeText(context,"No app can open this file.",Toast.LENGTH_SHORT).show()}
 }
