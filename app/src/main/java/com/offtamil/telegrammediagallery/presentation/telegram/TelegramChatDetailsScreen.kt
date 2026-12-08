@@ -115,8 +115,8 @@ import kotlinx.coroutines.launch
    onRequestDownload=onDownloadMedia,
    gateway=gateway,
    onPageChanged={ page -> viewerPage=page; visual.getOrNull(page)?.let { current -> selected = current.id } },
-   onDismiss={
-    val returnIndex = viewerPage.coerceIn(0,(visual.size-1).coerceAtLeast(0))
+   onDismiss={ currentPage ->
+    val returnIndex = currentPage.coerceIn(0,(visual.size-1).coerceAtLeast(0))
     screenScope.launch {
      if (visual.isNotEmpty()) gridState.animateScrollToItem(returnIndex)
      selected = null
@@ -133,10 +133,10 @@ import kotlinx.coroutines.launch
   if(m.mediaType=="Video"||m.mediaType=="VideoNote")Text("▶",Modifier.align(Alignment.BottomEnd).padding(8.dp).background(Color.Black.copy(alpha=.7f)).padding(6.dp),color=Color.White)
  }
 }
-@Composable private fun FullscreenTelegramMediaViewer(items:List<TelegramMessage>,initialPage:Int,onRequestDownload:(Int)->Unit,gateway:NativeTdLibGateway,onPageChanged:(Int)->Unit,onDismiss:()->Unit){
+@Composable private fun FullscreenTelegramMediaViewer(items:List<TelegramMessage>,initialPage:Int,onRequestDownload:(Int)->Unit,gateway:NativeTdLibGateway,onPageChanged:(Int)->Unit,onDismiss:(Int)->Unit){
  val pager=rememberPagerState(initialPage=initialPage,pageCount={items.size})
  LaunchedEffect(pager.currentPage,items){onPageChanged(pager.currentPage);for(i in pager.currentPage-1..pager.currentPage+1)items.getOrNull(i)?.let{if(it.mediaType!="Video"&&it.mediaType!="VideoNote")it.fileId?.let(onRequestDownload)}}
- Dialog(onDismissRequest=onDismiss,properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)){
+ Dialog(onDismissRequest={onDismiss(pager.currentPage)},properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)){
   Box(Modifier.fillMaxSize().background(Color.Black)){
    HorizontalPager(state=pager,modifier=Modifier.fillMaxSize(),key={items[it].id}){page->val m=items[page];when{
     m.mediaType=="Video"||m.mediaType=="VideoNote"->FullscreenTelegramVideo(m,gateway,page==pager.currentPage)
@@ -144,7 +144,7 @@ import kotlinx.coroutines.launch
     m.mediaType=="Photo"||m.mediaType=="Animation"->ZoomableTelegramImage(m)
     else->Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){Text("Preview unavailable",color=Color.White)}
    }}
-   TextButton(onClick=onDismiss,Modifier.align(Alignment.TopEnd).padding(12.dp)){Text("Close",color=Color.White)}
+   TextButton(onClick={onDismiss(pager.currentPage)},Modifier.align(Alignment.TopEnd).padding(12.dp)){Text("Close",color=Color.White)}
    Text("${pager.currentPage+1} / ${items.size}",Modifier.align(Alignment.BottomCenter).padding(18.dp),color=Color.White)
   }
  }
@@ -177,5 +177,5 @@ import kotlinx.coroutines.launch
 @Composable
 fun FolderMediaViewerBridge(items:List<TelegramMessage>,initialPage:Int,gateway:NativeTdLibGateway,onShare:(TelegramMessage)->Unit,onDismiss:()->Unit){
  val scope= rememberCoroutineScope()
- FullscreenTelegramMediaViewer(items,initialPage,{id->scope.launch{gateway.downloadMedia(id)}},gateway,{},onDismiss)
+ FullscreenTelegramMediaViewer(items,initialPage,{id->scope.launch{gateway.downloadMedia(id)}},gateway,{}, { _ -> onDismiss() })
 }
