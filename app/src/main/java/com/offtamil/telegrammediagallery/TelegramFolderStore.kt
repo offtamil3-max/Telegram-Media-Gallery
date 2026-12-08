@@ -67,13 +67,13 @@ class TelegramFolderStore(context:Context, accountId:String = "primary"){
  var isRefreshing by remember{mutableStateOf(false)}
  val downloaded by gateway.downloadedFiles.collectAsState()
  val names=remember(revision){listOf("Favourites")+store.folderNames()}
+ val currentName=selected
+ val saved=remember(revision,currentName){currentName?.let(store::contents).orEmpty()}
  // Saved entries persist file IDs, not local paths. Re-request their preview
  // files whenever the opened folder changes; TDLib/cache deduplicates requests.
  LaunchedEffect(saved) {
   saved.mapNotNull { it.thumbnailFileId }.distinct().forEach(gateway::ensureThumbnail)
  }
- val currentName=selected
- val saved=remember(revision,currentName){currentName?.let(store::contents).orEmpty()}
  val messages=remember(saved,downloaded){saved.map{it.toMessage(downloaded)}}
  val visual=remember(messages){messages.filter{it.mediaType in listOf("Photo","Video","Animation","VideoNote")}}
  PullToRefreshBox(isRefreshing=isRefreshing,onRefresh={if(!isRefreshing)screenScope.launch{isRefreshing=true;try{revision++;gateway.refreshChats();delay(500)}finally{isRefreshing=false}}},modifier=modifier.fillMaxSize()){
