@@ -21,6 +21,7 @@ import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material.icons.Icons
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -105,10 +106,23 @@ import kotlinx.coroutines.launch
   if(historyLoading && messages.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(8.dp),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp);Text(" Loading more…",style=MaterialTheme.typography.labelSmall)}
  }
  }
- selected?.let{id->val start=visual.indexOfFirst{it.id==id}.coerceAtLeast(0);FullscreenTelegramMediaViewer(visual,start,onDownloadMedia,gateway,onPageChanged={page->visual.getOrNull(page)?.let{selected=it.id}}){
-  val returnIndex=visual.indexOfFirst{it.id==selected}.coerceAtLeast(0)
-  screenScope.launch{gridState.animateScrollToItem(returnIndex);selected=null}
- }}
+ selected?.let { selectedId ->
+  val startIndex = visual.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
+  FullscreenTelegramMediaViewer(
+   items=visual,
+   initialPage=startIndex,
+   onRequestDownload=onDownloadMedia,
+   gateway=gateway,
+   onPageChanged={ page -> visual.getOrNull(page)?.let { current -> selected = current.id } },
+   onDismiss={
+    val returnIndex = visual.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
+    screenScope.launch {
+     if (visual.isNotEmpty()) gridState.animateScrollToItem(returnIndex)
+     selected = null
+    }
+   }
+  )
+ }
 }
 @OptIn(ExperimentalFoundationApi::class)
 @Composable private fun MediaGridTile(m:TelegramMessage,onOpen:()->Unit,onLong:()->Unit){
