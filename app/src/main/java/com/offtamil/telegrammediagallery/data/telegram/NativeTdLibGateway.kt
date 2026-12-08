@@ -369,7 +369,6 @@ class NativeTdLibGateway : TdLibGateway {
      * Refreshes the visible chat list without touching the TDLib client or
      * authorization session. Existing rows stay visible while TDLib emits updates.
      */
-    @Synchronized
     suspend fun refreshChats() {
         if (mutableAuthorizationState.value != TelegramAuthState.Ready || chatsRefreshInFlight) return
         chatsRefreshInFlight = true
