@@ -41,6 +41,7 @@ class NativeTdLibGateway : TdLibGateway {
     private val fileProgressLock = Object()
     private val latestTdFiles = java.util.concurrent.ConcurrentHashMap<Int, TdApi.File>()
     @Volatile private var initialChatLoadRequested = false
+    @Volatile private var chatsRefreshInFlight = false
 
     @Volatile
     private var client: Client? = null
@@ -364,11 +365,21 @@ class NativeTdLibGateway : TdLibGateway {
     }
 
 
+    /**
+     * Refreshes the visible chat list without touching the TDLib client or
+     * authorization session. Existing rows stay visible while TDLib emits updates.
+     */
+    @Synchronized
     suspend fun refreshChats() {
-        if (mutableAuthorizationState.value != TelegramAuthState.Ready) return
-        chatCache.clear()
-        mutableChats.value = emptyList()
-        send(TdApi.LoadChats(TdApi.ChatListMain(), 100))
+        if (mutableAuthorizationState.value != TelegramAuthState.Ready || chatsRefreshInFlight) return
+        chatsRefreshInFlight = true
+        send(TdApi.LoadChats(TdApi.ChatListMain(), 100)) { result ->
+            chatsRefreshInFlight = false
+            if (result is TdApi.Error) {
+                // A request failure is not an authorization failure. Keep the
+                // signed-in session alive and let the user retry the list refresh.
+            }
+        }
     }
 
     override suspend fun loadMoreChats(limit: Int) {
@@ -458,9 +469,10 @@ class NativeTdLibGateway : TdLibGateway {
         }
         activeClient.send(function) { result ->
             onResult?.invoke(result)
-            if (result is TdApi.Error) {
-                mutableAuthorizationState.value = TelegramAuthState.Error(result.message)
-            }
+            // TDLib request errors (including transient network errors) must not
+            // be converted into authorization errors. Only
+            // UpdateAuthorizationState controls the login/session state.
+
         }
     }
 }
