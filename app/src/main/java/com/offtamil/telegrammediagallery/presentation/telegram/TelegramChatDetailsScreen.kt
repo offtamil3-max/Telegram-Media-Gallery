@@ -404,6 +404,7 @@ private fun FullscreenTelegramMediaViewer(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ZoomableTelegramImage(m: TelegramMessage, localFile: File) {
     var scale by remember(m.id) { mutableFloatStateOf(1f) }
