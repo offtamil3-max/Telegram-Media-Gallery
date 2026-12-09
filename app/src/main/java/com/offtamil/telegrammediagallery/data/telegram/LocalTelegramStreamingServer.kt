@@ -21,7 +21,7 @@ import kotlin.math.min
  * directly from TDLib's temporary local file to the requesting Media3 client.
  */
 class LocalTelegramStreamingServer(
-    private val gateway: NativeTdLibGateway,
+    private val gateway: TdLibGateway,
     private val fileId: Int,
     private val fileSizeBytes: Long,
     private val mimeType: String?,
@@ -83,7 +83,8 @@ class LocalTelegramStreamingServer(
                     writeError(output, 405, "Method Not Allowed")
                     return
                 }
-                if (requestPath != "/$accessToken/$fileId") {
+                val cleanPath = requestPath.substringBefore('?')
+                if (cleanPath != "/$accessToken/$fileId") {
                     writeError(output, 404, "Not Found")
                     return
                 }
@@ -107,9 +108,10 @@ class LocalTelegramStreamingServer(
                 val (start, end) = range
                 val contentLength = end - start + 1L
                 val status = if (rangeHeader == null) "200 OK" else "206 Partial Content"
+                val resolvedMime = mimeType?.takeIf { it.isNotBlank() && it != "null" } ?: "video/mp4"
                 val response = buildString {
                     append("HTTP/1.1 $status\r\n")
-                    append("Content-Type: ${mimeType?.takeIf { it.isNotBlank() } ?: "video/mp4"}\r\n")
+                    append("Content-Type: $resolvedMime\r\n")
                     append("Accept-Ranges: bytes\r\n")
                     append("Content-Length: $contentLength\r\n")
                     if (rangeHeader != null) append("Content-Range: bytes $start-$end/$fileSizeBytes\r\n")

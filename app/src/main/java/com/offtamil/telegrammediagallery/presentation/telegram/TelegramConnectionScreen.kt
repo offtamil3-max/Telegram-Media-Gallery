@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -28,8 +29,10 @@ fun TelegramConnectionScreen(
     onSubmitCode: (String) -> Unit,
     onSubmitPassword: (String) -> Unit,
     modifier: Modifier = Modifier,
+    errorMessage: String? = null,
+    onRetry: (() -> Unit)? = null,
 ) {
-    var phone by remember { mutableStateOf("") }
+    var phone by rememberSaveable { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
 
@@ -81,6 +84,13 @@ fun TelegramConnectionScreen(
             ) {
                 Text(title, style = MaterialTheme.typography.titleLarge)
                 Text(description, style = MaterialTheme.typography.bodyMedium)
+                if (!errorMessage.isNullOrBlank()) {
+                    Text(
+                        text = errorMessage,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
                 when (authorizationState) {
                     TelegramAuthState.WaitingForPhoneNumber -> {
                         OutlinedTextField(
@@ -91,7 +101,11 @@ fun TelegramConnectionScreen(
                             placeholder = { Text("+91…") },
                             singleLine = true,
                         )
-                        Button(onClick = { onSubmitPhone(phone) }, modifier = Modifier.fillMaxWidth(), enabled = phone.isNotBlank()) {
+                        Button(
+                            onClick = { onSubmitPhone(phone.trim()) },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = phone.isNotBlank(),
+                        ) {
                             Text("Send login code")
                         }
                     }
@@ -103,7 +117,11 @@ fun TelegramConnectionScreen(
                             label = { Text("Telegram login code") },
                             singleLine = true,
                         )
-                        Button(onClick = { onSubmitCode(code) }, modifier = Modifier.fillMaxWidth(), enabled = code.isNotBlank()) {
+                        Button(
+                            onClick = { onSubmitCode(code.trim()) },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = code.isNotBlank(),
+                        ) {
                             Text("Verify code")
                         }
                     }
@@ -116,8 +134,19 @@ fun TelegramConnectionScreen(
                             visualTransformation = PasswordVisualTransformation(),
                             singleLine = true,
                         )
-                        Button(onClick = { onSubmitPassword(password) }, modifier = Modifier.fillMaxWidth(), enabled = password.isNotBlank()) {
+                        Button(
+                            onClick = { onSubmitPassword(password) },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = password.isNotBlank(),
+                        ) {
                             Text("Verify password")
+                        }
+                    }
+                    is TelegramAuthState.Error, TelegramAuthState.Closed -> {
+                        if (onRetry != null) {
+                            Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
+                                Text("Reconnect")
+                            }
                         }
                     }
                     else -> Unit

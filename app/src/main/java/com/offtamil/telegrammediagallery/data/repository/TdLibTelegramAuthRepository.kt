@@ -2,6 +2,7 @@ package com.offtamil.telegrammediagallery.data.repository
 
 import android.content.Context
 import android.os.Build
+import com.offtamil.telegrammediagallery.BuildConfig
 import com.offtamil.telegrammediagallery.data.telegram.TdLibGateway
 import com.offtamil.telegrammediagallery.data.telegram.TdLibParameters
 import com.offtamil.telegrammediagallery.domain.model.TelegramAuthState
@@ -31,7 +32,7 @@ class TdLibTelegramAuthRepository(
         val databaseDirectory = context.getDir("tdlib", Context.MODE_PRIVATE).absolutePath
         // Media downloads live in cache, separate from the persistent TDLib account database.
         // Clear leftovers from a previous app session before starting a fresh temporary cache.
-        val temporaryMediaDirectory = File(context.cacheDir, "telegram_media_temp")
+        val temporaryMediaDirectory = File(context.cacheDir, "telegram-media-cache")
         temporaryMediaDirectory.deleteRecursively()
         temporaryMediaDirectory.mkdirs()
         val filesDirectory = temporaryMediaDirectory.absolutePath
@@ -44,7 +45,7 @@ class TdLibTelegramAuthRepository(
                 filesDirectory = filesDirectory,
                 systemLanguageCode = Locale.getDefault().toLanguageTag(),
                 deviceModel = Build.MODEL ?: "Android device",
-                applicationVersion = "1.3.0",
+                applicationVersion = BuildConfig.VERSION_NAME,
             ),
         )
     }

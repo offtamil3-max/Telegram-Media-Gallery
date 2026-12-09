@@ -12,11 +12,11 @@ android {
         applicationId = "com.offtamil.telegrammediagallery"
         minSdk = 26
         targetSdk = 35
-        versionCode = 12
-        versionName = "1.6.4"
+        versionCode = 13
+        versionName = "1.6.5"
 
-        val telegramApiId = System.getenv("TELEGRAM_API_ID")?.toIntOrNull() ?: 0
-        val telegramApiHash = System.getenv("TELEGRAM_API_HASH") ?: ""
+        val telegramApiId = System.getenv("TELEGRAM_API_ID")?.trim()?.toIntOrNull() ?: 0
+        val telegramApiHash = System.getenv("TELEGRAM_API_HASH")?.trim() ?: ""
         buildConfigField("int", "TELEGRAM_API_ID", telegramApiId.toString())
         buildConfigField("String", "TELEGRAM_API_HASH", "\"$telegramApiHash\"")
     }
@@ -62,5 +62,6 @@ dependencies {
     implementation(libs.androidx.media3.ui)
     implementation(libs.coil.compose)
 
+    testImplementation(libs.junit)
     debugImplementation(libs.androidx.compose.ui.tooling)
 }

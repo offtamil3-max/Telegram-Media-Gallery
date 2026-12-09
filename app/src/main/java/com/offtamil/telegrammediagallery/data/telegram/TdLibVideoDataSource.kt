@@ -8,7 +8,7 @@ import java.io.RandomAccessFile
 
 /** Reads Telegram video in bounded byte ranges instead of downloading the full file. */
 class TdLibVideoDataSource(
-    private val gateway: NativeTdLibGateway,
+    private val gateway: TdLibGateway,
     private val fileId: Int,
     private val fileSize: Long,
 ) : BaseDataSource(false) {
