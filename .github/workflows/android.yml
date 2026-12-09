@@ -2,7 +2,7 @@ name: Android Build
 
 on:
   push:
-    branches: [ main, "feature/global-refresh-multi-account-settings", "fix/telegram-thumbnail-rendering" ]
+    branches: [ main, "feature/global-refresh-multi-account-settings", "fix/telegram-thumbnail-rendering", "restore/stable-tmg-1.8.3" ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
