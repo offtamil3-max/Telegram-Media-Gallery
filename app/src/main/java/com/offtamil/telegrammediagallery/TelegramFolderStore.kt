@@ -19,13 +19,23 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Card
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import com.offtamil.telegrammediagallery.ui.components.GlassCard
+import com.offtamil.telegrammediagallery.ui.components.GlassEmptyState
+import com.offtamil.telegrammediagallery.ui.components.GlassSecondaryButton
+import com.offtamil.telegrammediagallery.ui.components.GlassSectionTitle
+import com.offtamil.telegrammediagallery.ui.theme.GlassPalette
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -37,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.offtamil.telegrammediagallery.data.telegram.NativeTdLibGateway
@@ -249,19 +260,35 @@ fun TelegramFoldersScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Folders", style = MaterialTheme.typography.headlineMedium)
-                TextButton(onClick = onCreateFolder) { Text("+ New folder") }
+                GlassSectionTitle(title = "Folders", subtitle = "Your saved Telegram media collections")
+                GlassSecondaryButton(text = "+ New folder", onClick = onCreateFolder)
             }
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 90.dp)) {
                 items(names, key = { it }) { n ->
                     val count = counts[n] ?: 0
-                    Card(Modifier.fillMaxWidth().clickable { selected = n }) {
+                    GlassCard(modifier = Modifier.fillMaxWidth(), onClick = { selected = n }) {
                         Row(
-                            Modifier.fillMaxWidth().padding(18.dp),
+                            Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(n, style = MaterialTheme.typography.titleMedium)
-                            Text("$count items")
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    Modifier
+                                        .size(44.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(Color(0x332B8CFF))
+                                        .border(1.dp, GlassPalette.GlassBorder, RoundedCornerShape(14.dp)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(Icons.Default.Folder, contentDescription = null, tint = GlassPalette.IceBlue)
+                                }
+                                Column {
+                                    Text(n, style = MaterialTheme.typography.titleMedium, color = GlassPalette.TextPrimary, fontWeight = FontWeight.SemiBold)
+                                    Text("$count items", style = MaterialTheme.typography.bodySmall, color = GlassPalette.TextSecondary)
+                                }
+                            }
+                            Text("Open", color = GlassPalette.SoftCyan, style = MaterialTheme.typography.labelLarge)
                         }
                     }
                 }
@@ -272,33 +299,29 @@ fun TelegramFoldersScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TextButton(onClick = { selected = null; openedMedia = null; revision++ }) {
-                    Text("‹ Folders")
-                }
-                TextButton(onClick = { store.clear(currentName); revision++ }) {
-                    Text("Clear Folder")
-                }
+                GlassSecondaryButton(text = "‹ Folders", onClick = { selected = null; openedMedia = null; revision++ })
+                GlassSecondaryButton(text = "Clear Folder", onClick = { store.clear(currentName); revision++ })
             }
-            Text(currentName, style = MaterialTheme.typography.titleLarge)
+            GlassSectionTitle(title = currentName, subtitle = "${messages.size} saved items")
             if (messages.isEmpty()) {
-                Text("This folder is empty.")
+                GlassEmptyState(title = "This folder is empty", message = "Long-press media in a chat and add it to this folder.")
             } else {
                 LazyVerticalGrid(
-                    columns = GridCells.Adaptive(112.dp),
+                    columns = GridCells.Adaptive(120.dp),
                     modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(bottom = 90.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     gridItems(messages, key = { "${it.chatId}:${it.id}" }) { m ->
                         val title = m.fileName?.takeIf { it.isNotBlank() } ?: m.preview
-                        Card {
+                        GlassCard(contentPadding = PaddingValues(0.dp)) {
                             Column {
                                 Box(
                                     Modifier
                                         .fillMaxWidth()
-                                        .height(112.dp)
-                                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                                        .height(120.dp)
+                                        .background(Color(0x1AFFFFFF))
                                         .clickable {
                                             if (m.mediaType in listOf("Photo", "Video", "Animation", "VideoNote")) {
                                                 openedMedia = m.id
@@ -317,27 +340,30 @@ fun TelegramFoldersScreen(
                                             contentScale = ContentScale.Crop,
                                         )
                                     } else {
-                                        Text(if (m.mediaType == "Video" || m.mediaType == "VideoNote") "▶" else m.mediaType)
+                                        Text(if (m.mediaType == "Video" || m.mediaType == "VideoNote") "▶" else m.mediaType, color = GlassPalette.TextSecondary)
                                     }
                                 }
                                 Text(
                                     title,
-                                    Modifier.padding(start = 8.dp, end = 8.dp, top = 6.dp),
+                                    Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp),
                                     maxLines = 2,
                                     style = MaterialTheme.typography.bodyMedium,
+                                    color = GlassPalette.TextPrimary,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                                 Row(
-                                    Modifier.fillMaxWidth(),
+                                    Modifier.fillMaxWidth().padding(start = 4.dp, end = 2.dp, bottom = 2.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
                                         m.mediaType,
-                                        Modifier.padding(start = 8.dp, bottom = 6.dp),
+                                        Modifier.padding(start = 6.dp),
                                         style = MaterialTheme.typography.labelSmall,
+                                        color = GlassPalette.TextSecondary,
                                     )
                                     IconButton(onClick = { onShare(m) }) {
-                                        Icon(Icons.Default.Share, "Share")
+                                        Icon(Icons.Default.Share, "Share", tint = GlassPalette.SoftCyan)
                                     }
                                 }
                             }

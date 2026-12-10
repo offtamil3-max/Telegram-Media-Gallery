@@ -3,6 +3,7 @@ package com.offtamil.telegrammediagallery.presentation.telegram
 import android.net.Uri
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,20 +33,15 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -58,12 +55,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
@@ -78,6 +78,14 @@ import coil.compose.AsyncImage
 import com.offtamil.telegrammediagallery.data.telegram.LocalTelegramStreamingServer
 import com.offtamil.telegrammediagallery.data.telegram.NativeTdLibGateway
 import com.offtamil.telegrammediagallery.domain.model.TelegramMessage
+import com.offtamil.telegrammediagallery.ui.components.GlassCard
+import com.offtamil.telegrammediagallery.ui.components.GlassEmptyState
+import com.offtamil.telegrammediagallery.ui.components.GlassFilterChip
+import com.offtamil.telegrammediagallery.ui.components.GlassIconAction
+import com.offtamil.telegrammediagallery.ui.components.GlassLoading
+import com.offtamil.telegrammediagallery.ui.components.GlassSecondaryButton
+import com.offtamil.telegrammediagallery.ui.components.GlassTopBar
+import com.offtamil.telegrammediagallery.ui.theme.GlassPalette
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
@@ -151,23 +159,21 @@ fun TelegramChatDetailsScreen(
         }
     }
 
-    Column(modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) {
-                    Text("‹ Back to chats")
-                }
+    Column(modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
+        GlassTopBar(
+            title = chatTitle.ifBlank { "Telegram chat" },
+            subtitle = "${messages.size} recent messages loaded",
+            leading = { GlassSecondaryButton(text = "‹ Back", onClick = onBack) },
+            trailing = {
                 Box {
-                    IconButton(onClick = { menuExpanded = true }) {
-                        Icon(Icons.Default.MoreVert, "More options")
-                    }
-                    DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                    GlassIconAction(icon = Icons.Default.MoreVert, contentDescription = "More options", onClick = { menuExpanded = true })
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false },
+                        containerColor = Color(0xF2142A4A),
+                    ) {
                         DropdownMenuItem(
-                            text = { Text("Refresh") },
+                            text = { Text("Refresh", color = GlassPalette.TextPrimary) },
                             onClick = {
                                 menuExpanded = false
                                 screenScope.launch { gateway.refreshActiveChat() }
@@ -175,19 +181,19 @@ fun TelegramChatDetailsScreen(
                         )
                     }
                 }
-            }
-            Text(chatTitle, style = MaterialTheme.typography.headlineSmall)
-            Text("${messages.size} recent messages loaded", style = MaterialTheme.typography.bodySmall)
-        }
+            },
+        )
 
+        Spacer(Modifier.size(14.dp))
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             filters.forEach {
-                FilterChip(selected = filter == it, onClick = { filter = it }, label = { Text(it) })
+                GlassFilterChip(label = it, selected = filter == it, onClick = { filter = it })
             }
         }
+        Spacer(Modifier.size(14.dp))
 
         val activeItemsEmpty = if (isVisualTab) visual.isEmpty() else other.isEmpty()
         if (activeItemsEmpty) {
@@ -195,37 +201,37 @@ fun TelegramChatDetailsScreen(
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.padding(24.dp),
+                    modifier = Modifier.padding(8.dp),
                 ) {
                     if (historyLoading) {
-                        CircularProgressIndicator()
-                        Text("Loading files from Telegram…")
+                        GlassLoading("Loading files from Telegram…")
                     } else if (historyError != null) {
-                        Text("Could not load files: $historyError")
-                        Button(onClick = { screenScope.launch { gateway.refreshActiveChat() } }) {
-                            Text("Try again")
-                        }
-                    } else if (messages.isEmpty()) {
-                        Text("No files found in this chat.")
-                    } else {
-                        Text(
-                            if (filter == "All") "No photos or videos in the ${messages.size} loaded messages."
-                            else "No matching $filter messages in the ${messages.size} loaded messages."
+                        GlassEmptyState(
+                            title = "Could not load files",
+                            message = historyError ?: "Unknown error",
+                            actionLabel = "Try again",
+                            onAction = { screenScope.launch { gateway.refreshActiveChat() } },
                         )
-                        if (canLoadMore) {
-                            Button(onClick = onLoadMore) { Text("Load older messages") }
-                        }
+                    } else if (messages.isEmpty()) {
+                        GlassEmptyState(title = "No files found", message = "No files found in this chat.")
+                    } else {
+                        GlassEmptyState(
+                            title = "Nothing to show",
+                            message = if (filter == "All") "No photos or videos in the ${messages.size} loaded messages." else "No matching $filter messages in the ${messages.size} loaded messages.",
+                            actionLabel = if (canLoadMore) "Load older messages" else null,
+                            onAction = if (canLoadMore) onLoadMore else null,
+                        )
                     }
                 }
             }
         } else if (isVisualTab) {
             LazyVerticalGrid(
-                GridCells.Fixed(3),
-                Modifier.weight(1f).fillMaxWidth(),
+                columns = GridCells.Fixed(3),
+                modifier = Modifier.weight(1f).fillMaxWidth(),
                 state = gridState,
-                contentPadding = PaddingValues(3.dp),
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
+                contentPadding = PaddingValues(bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(visual, key = { it.id }) { m ->
                     MediaGridTile(
@@ -242,43 +248,46 @@ fun TelegramChatDetailsScreen(
             LazyColumn(
                 state = listState,
                 modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 items(other, key = { it.id }) { m ->
                     val localReady = m.localPath?.let(::File)?.exists() == true
-                    Card(Modifier.fillMaxWidth()) {
+                    GlassCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            if (m.fileId != null) {
+                                if (localReady) onOpenFile(m) else onDownloadMedia(m.fileId)
+                            }
+                        },
+                        contentPadding = PaddingValues(14.dp),
+                    ) {
                         Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .combinedClickable(
-                                    onClick = {
-                                        if (m.fileId != null) {
-                                            if (localReady) onOpenFile(m) else onDownloadMedia(m.fileId)
-                                        }
-                                    },
-                                    onLongClick = { onLongPressMedia(m) },
-                                )
-                                .padding(14.dp),
+                            Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Column(Modifier.weight(1f).padding(end = 8.dp)) {
-                                Text(m.mediaType, color = MaterialTheme.colorScheme.primary)
-                                Text(m.fileName?.takeIf { it.isNotBlank() } ?: m.preview, maxLines = 2)
+                            Column(Modifier.weight(1f).padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(m.mediaType, color = GlassPalette.SoftCyan, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    m.fileName?.takeIf { it.isNotBlank() } ?: m.preview,
+                                    maxLines = 2,
+                                    color = GlassPalette.TextPrimary,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                                 Text(
                                     DateFormat.getDateTimeInstance().format(Date(m.dateUnix * 1000L)),
                                     style = MaterialTheme.typography.labelSmall,
+                                    color = GlassPalette.TextMuted,
                                 )
                             }
                             if (m.fileId != null) {
-                                OutlinedButton(
+                                GlassSecondaryButton(
+                                    text = if (localReady) "Open" else "Download",
                                     onClick = {
                                         if (localReady) onOpenFile(m) else onDownloadMedia(m.fileId)
                                     },
-                                ) {
-                                    Text(if (localReady) "Open" else "Download")
-                                }
+                                )
                             }
                         }
                     }
@@ -292,8 +301,8 @@ fun TelegramChatDetailsScreen(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                Text(" Loading more…", style = MaterialTheme.typography.labelSmall)
+                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = GlassPalette.SoftCyan)
+                Text(" Loading more…", style = MaterialTheme.typography.labelSmall, color = GlassPalette.TextSecondary)
             }
         }
     }
@@ -310,12 +319,14 @@ fun TelegramChatDetailsScreen(
 @Composable
 private fun MediaGridTile(m: TelegramMessage, onOpen: () -> Unit, onLong: () -> Unit) {
     val path = (m.thumbnailPath ?: m.localPath)?.takeIf { File(it).exists() }
+    val shape = RoundedCornerShape(18.dp)
     Box(
         Modifier
             .fillMaxWidth()
             .aspectRatio(1f)
-            .clipToBounds()
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clip(shape)
+            .background(Color(0x1FFFFFFF))
+            .border(1.dp, GlassPalette.GlassBorder, shape)
             .combinedClickable(onClick = onOpen, onLongClick = onLong),
         contentAlignment = Alignment.Center,
     ) {
@@ -327,14 +338,20 @@ private fun MediaGridTile(m: TelegramMessage, onOpen: () -> Unit, onLong: () -> 
                 contentScale = ContentScale.Crop,
             )
         } else {
-            Text(m.mediaType)
+            Text(m.mediaType, color = GlassPalette.TextSecondary, style = MaterialTheme.typography.labelMedium)
         }
         if (m.mediaType == "Video" || m.mediaType == "VideoNote") {
-            Text(
-                "▶",
-                Modifier.align(Alignment.BottomEnd).padding(8.dp).background(Color.Black.copy(alpha = 0.7f)).padding(6.dp),
-                color = Color.White,
-            )
+            Box(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(8.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0x80203355))
+                    .border(1.dp, Color(0x66FFFFFF), RoundedCornerShape(10.dp))
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            ) {
+                Text("▶", color = Color.White, style = MaterialTheme.typography.labelSmall)
+            }
         }
     }
 }
@@ -360,7 +377,7 @@ private fun FullscreenTelegramMediaViewer(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
+        Box(Modifier.fillMaxSize().background(Color(0xFF040B16))) {
             HorizontalPager(
                 state = pager,
                 modifier = Modifier.fillMaxSize(),
@@ -371,40 +388,42 @@ private fun FullscreenTelegramMediaViewer(
                 when {
                     isVideoStreamMedia(m) -> FullscreenTelegramVideo(m, gateway, page == pager.currentPage)
                     localFile == null -> {
-                        LaunchedEffect(m.id, m.fileId) {
-                            m.fileId?.let(onRequestDownload)
-                        }
+                        LaunchedEffect(m.id, m.fileId) { m.fileId?.let(onRequestDownload) }
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(color = Color.White)
-                            Text(
-                                "Loading media…",
-                                Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(48.dp),
-                                color = Color.White,
-                            )
+                            GlassLoading("Loading media…")
                         }
                     }
                     m.mediaType == "Photo" || m.mediaType == "Animation" -> ZoomableTelegramImage(m, localFile)
                     else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("Preview unavailable", color = Color.White)
+                        Text("Preview unavailable", color = GlassPalette.TextPrimary)
                     }
                 }
             }
-            TextButton(
-                onClick = onDismiss,
-                Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.safeDrawing).padding(12.dp),
+
+            Row(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Close", color = Color.White)
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color(0x55203355))
+                        .border(1.dp, GlassPalette.GlassBorder, RoundedCornerShape(14.dp))
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Text("${pager.currentPage + 1} / ${items.size}", color = GlassPalette.TextPrimary, style = MaterialTheme.typography.labelLarge)
+                }
+                GlassSecondaryButton(text = "Close", onClick = onDismiss)
             }
-            Text(
-                "${pager.currentPage + 1} / ${items.size}",
-                Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(18.dp),
-                color = Color.White,
-            )
         }
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ZoomableTelegramImage(m: TelegramMessage, localFile: File) {
     var scale by remember(m.id) { mutableFloatStateOf(1f) }
@@ -480,7 +499,7 @@ private fun FullscreenTelegramVideo(
     }
     if (server == null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("Unable to start Telegram video stream", color = Color.White)
+            Text("Unable to start Telegram video stream", color = GlassPalette.TextPrimary)
         }
     } else {
         TelegramVideoPlayer(
@@ -539,11 +558,13 @@ private fun TelegramVideoPlayer(
             }
         }
     }
-    AndroidView(
-        factory = { PlayerView(it).apply { this.player = player; useController = m.mediaType != "Animation" } },
-        update = { it.player = player },
-        modifier = Modifier.fillMaxSize(),
-    )
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        AndroidView(
+            factory = { PlayerView(it).apply { this.player = player; useController = m.mediaType != "Animation" } },
+            update = { it.player = player },
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
 }
 
 @Composable

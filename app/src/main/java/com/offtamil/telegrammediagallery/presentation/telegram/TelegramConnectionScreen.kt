@@ -2,14 +2,16 @@ package com.offtamil.telegrammediagallery.presentation.telegram
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -18,9 +20,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.offtamil.telegrammediagallery.domain.model.TelegramAuthState
+import com.offtamil.telegrammediagallery.ui.components.GlassCard
+import com.offtamil.telegrammediagallery.ui.components.GlassPrimaryButton
+import com.offtamil.telegrammediagallery.ui.components.GlassSectionTitle
+import com.offtamil.telegrammediagallery.ui.theme.GlassPalette
 
 @Composable
 fun TelegramConnectionScreen(
@@ -68,95 +76,120 @@ fun TelegramConnectionScreen(
         is TelegramAuthState.Error -> authorizationState.message
     }
 
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedTextColor = GlassPalette.TextPrimary,
+        unfocusedTextColor = GlassPalette.TextPrimary,
+        focusedBorderColor = GlassPalette.SoftCyan,
+        unfocusedBorderColor = GlassPalette.GlassBorder,
+        focusedLabelColor = GlassPalette.SoftCyan,
+        unfocusedLabelColor = GlassPalette.TextSecondary,
+        cursorColor = GlassPalette.SoftCyan,
+        focusedContainerColor = Color(0x14FFFFFF),
+        unfocusedContainerColor = Color(0x0FFFFFFF),
+        focusedPlaceholderColor = GlassPalette.TextMuted,
+        unfocusedPlaceholderColor = GlassPalette.TextMuted,
+    )
+
     Column(
-        modifier = modifier.fillMaxSize().padding(20.dp),
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Telegram", style = MaterialTheme.typography.headlineMedium)
-        Text("Personal account connection", style = MaterialTheme.typography.titleMedium)
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        ) {
-            Column(
-                modifier = Modifier.padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(title, style = MaterialTheme.typography.titleLarge)
-                Text(description, style = MaterialTheme.typography.bodyMedium)
-                if (!errorMessage.isNullOrBlank()) {
-                    Text(
-                        text = errorMessage,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error,
+        Spacer(Modifier.height(8.dp))
+        Text("Telegram Media Gallery", style = MaterialTheme.typography.labelLarge, color = GlassPalette.SoftCyan, fontWeight = FontWeight.SemiBold)
+        GlassSectionTitle(
+            title = "Connect your Telegram",
+            subtitle = "Premium glass gallery for your personal Telegram media.",
+        )
+
+        GlassCard(modifier = Modifier.fillMaxWidth()) {
+            Text(title, style = MaterialTheme.typography.titleLarge, color = GlassPalette.TextPrimary, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(8.dp))
+            Text(description, style = MaterialTheme.typography.bodyMedium, color = GlassPalette.TextSecondary)
+
+            if (!errorMessage.isNullOrBlank()) {
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = errorMessage,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = GlassPalette.Danger,
+                )
+            }
+
+            Spacer(Modifier.height(16.dp))
+            when (authorizationState) {
+                TelegramAuthState.WaitingForPhoneNumber -> {
+                    OutlinedTextField(
+                        value = phone,
+                        onValueChange = { phone = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Phone number") },
+                        placeholder = { Text("+91…") },
+                        singleLine = true,
+                        colors = fieldColors,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    GlassPrimaryButton(
+                        text = "Send login code",
+                        onClick = { onSubmitPhone(phone.trim()) },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = phone.isNotBlank(),
                     )
                 }
-                when (authorizationState) {
-                    TelegramAuthState.WaitingForPhoneNumber -> {
-                        OutlinedTextField(
-                            value = phone,
-                            onValueChange = { phone = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text("Phone number") },
-                            placeholder = { Text("+91…") },
-                            singleLine = true,
-                        )
-                        Button(
-                            onClick = { onSubmitPhone(phone.trim()) },
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled = phone.isNotBlank(),
-                        ) {
-                            Text("Send login code")
-                        }
-                    }
-                    TelegramAuthState.WaitingForCode -> {
-                        OutlinedTextField(
-                            value = code,
-                            onValueChange = { code = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text("Telegram login code") },
-                            singleLine = true,
-                        )
-                        Button(
-                            onClick = { onSubmitCode(code.trim()) },
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled = code.isNotBlank(),
-                        ) {
-                            Text("Verify code")
-                        }
-                    }
-                    is TelegramAuthState.WaitingForPassword -> {
-                        OutlinedTextField(
-                            value = password,
-                            onValueChange = { password = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text("2-step verification password") },
-                            visualTransformation = PasswordVisualTransformation(),
-                            singleLine = true,
-                        )
-                        Button(
-                            onClick = { onSubmitPassword(password) },
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled = password.isNotBlank(),
-                        ) {
-                            Text("Verify password")
-                        }
-                    }
-                    is TelegramAuthState.Error, TelegramAuthState.Closed -> {
-                        if (onRetry != null) {
-                            Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
-                                Text("Reconnect")
-                            }
-                        }
-                    }
-                    else -> Unit
+
+                TelegramAuthState.WaitingForCode -> {
+                    OutlinedTextField(
+                        value = code,
+                        onValueChange = { code = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Telegram login code") },
+                        singleLine = true,
+                        colors = fieldColors,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    GlassPrimaryButton(
+                        text = "Verify code",
+                        onClick = { onSubmitCode(code.trim()) },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = code.isNotBlank(),
+                    )
                 }
+
+                is TelegramAuthState.WaitingForPassword -> {
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = { password = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("2-step verification password") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        colors = fieldColors,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    GlassPrimaryButton(
+                        text = "Verify password",
+                        onClick = { onSubmitPassword(password) },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = password.isNotBlank(),
+                    )
+                }
+
+                is TelegramAuthState.Error, TelegramAuthState.Closed -> {
+                    if (onRetry != null) {
+                        GlassPrimaryButton(text = "Reconnect", onClick = onRetry, modifier = Modifier.fillMaxWidth())
+                    }
+                }
+
+                else -> Unit
             }
         }
+
         Text(
             "Never share your Telegram login code or password. Enter them only in this app.",
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = GlassPalette.TextMuted,
         )
     }
 }
