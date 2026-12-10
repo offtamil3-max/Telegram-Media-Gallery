@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +40,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,6 +70,9 @@ import com.offtamil.telegrammediagallery.ui.theme.GlassPalette
 import com.offtamil.telegrammediagallery.ui.theme.TelegramMediaGalleryTheme
 import java.io.File
 import java.util.Locale
+import java.util.UUID
+import org.json.JSONArray
+import org.json.JSONObject
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -83,15 +89,35 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+data class TelegramAccountEntry(val id: String, val label: String)
+
 @Composable
 private fun TelegramMediaGalleryApp() {
     val context = LocalContext.current
-    val gateway = remember { TdLibGatewayHolder.instance }
-    val folders = remember { TelegramFolderStore(context.applicationContext) }
+    val accountPrefs = remember { context.getSharedPreferences("telegram_accounts", Context.MODE_PRIVATE) }
+    val accounts = remember {
+        mutableStateListOf<TelegramAccountEntry>().apply {
+            val saved = runCatching { JSONArray(accountPrefs.getString("accounts", "[]")) }.getOrDefault(JSONArray())
+            for (i in 0 until saved.length()) runCatching {
+                saved.getJSONObject(i).let { add(TelegramAccountEntry(it.getString("id"), it.getString("label"))) }
+            }
+            if (isEmpty()) add(TelegramAccountEntry("primary", "Telegram account 1"))
+        }
+    }
+    fun persistAccounts() {
+        val array = JSONArray()
+        accounts.forEach { array.put(JSONObject().put("id", it.id).put("label", it.label)) }
+        accountPrefs.edit().putString("accounts", array.toString()).apply()
+    }
+    var activeId by rememberSaveable { mutableStateOf(accounts.first().id) }
+    val gateways = remember { mutableStateMapOf<String, NativeTdLibGateway>() }
+    val gateway = remember(activeId) { gateways.getOrPut(activeId) { NativeTdLibGateway() } }
+    val folders = remember(activeId) { TelegramFolderStore(context.applicationContext, activeId) }
     val tdState by gateway.authorizationState.collectAsState()
     val authError by gateway.authError.collectAsState()
     val chats by gateway.chats.collectAsState()
     val messages by gateway.chatMessages.collectAsState()
+    val downloadedFiles by gateway.downloadedFiles.collectAsState()
     val scope = rememberCoroutineScope()
     val missing = BuildConfig.TELEGRAM_API_ID <= 0 || BuildConfig.TELEGRAM_API_HASH.isBlank()
     val auth = if (missing) {
@@ -100,15 +126,15 @@ private fun TelegramMediaGalleryApp() {
         tdState
     }
 
-    LaunchedEffect(missing) {
+    LaunchedEffect(activeId, missing) {
         if (!missing) {
             gateway.initialize(
                 TdLibParameters(
                     apiId = BuildConfig.TELEGRAM_API_ID,
                     apiHash = BuildConfig.TELEGRAM_API_HASH,
-                    databaseDirectory = context.getDir("tdlib", Context.MODE_PRIVATE).absolutePath,
-                    filesDirectory = context.cacheDir.resolve("telegram-media-cache").absolutePath,
-                    useFileDatabase = false,
+                    databaseDirectory = context.getDir(if (activeId == "primary") "tdlib" else "tdlib_${activeId}", Context.MODE_PRIVATE).absolutePath,
+                    filesDirectory = if (activeId == "primary") context.cacheDir.resolve("telegram-media-cache").absolutePath else context.getDir("telegram_media_${activeId}", Context.MODE_PRIVATE).absolutePath,
+                    useFileDatabase = activeId != "primary",
                     systemLanguageCode = Locale.getDefault().toLanguageTag(),
                     deviceModel = Build.MODEL ?: "Android",
                     applicationVersion = BuildConfig.VERSION_NAME,
@@ -140,7 +166,23 @@ private fun TelegramMediaGalleryApp() {
     GlassBackground {
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                if (tab == 1) {
+                if (tab == 2) {
+                    AccountSettingsScreen(
+                        accounts = accounts,
+                        activeId = activeId,
+                        onSelect = { id -> activeId = id; chat = null; tab = 0 },
+                        onAdd = {
+                            val id = UUID.randomUUID().toString()
+                            accounts.add(TelegramAccountEntry(id, "Telegram account ${accounts.size + 1}"))
+                            persistAccounts()
+                            activeId = id
+                            chat = null
+                            tab = 0
+                        },
+                        onConnect = { tab = 0; chat = null },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else if (tab == 1) {
                     key(revision) {
                         TelegramFoldersScreen(
                             store = folders,
@@ -282,6 +324,41 @@ private fun TelegramMediaGalleryApp() {
     }
 }
 
+
+@Composable
+private fun AccountSettingsScreen(
+    accounts: List<TelegramAccountEntry>,
+    activeId: String,
+    onSelect: (String) -> Unit,
+    onAdd: () -> Unit,
+    onConnect: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("Settings", style = MaterialTheme.typography.headlineMedium, color = GlassPalette.TextPrimary, fontWeight = FontWeight.Bold)
+        Text("Telegram accounts", style = MaterialTheme.typography.titleMedium, color = GlassPalette.TextSecondary)
+        accounts.forEach { account ->
+            val active = account.id == activeId
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                    .background(if (active) Color(0x3D2B8CFF) else Color(0x1AFFFFFF))
+                    .border(1.dp, if (active) GlassPalette.GlassBorderStrong else GlassPalette.GlassBorder, RoundedCornerShape(18.dp))
+                    .clickable { onSelect(account.id) }.padding(16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(account.label, color = GlassPalette.TextPrimary, fontWeight = FontWeight.SemiBold)
+                    Text(if (active) "Active account" else "Tap to switch", color = GlassPalette.TextSecondary, style = MaterialTheme.typography.bodySmall)
+                }
+                if (active) Text("ACTIVE", color = GlassPalette.SoftCyan, style = MaterialTheme.typography.labelSmall)
+            }
+        }
+        TextButton(onClick = onAdd) { Text("+ Add Telegram account", color = GlassPalette.SoftCyan) }
+        TextButton(onClick = onConnect) { Text("Connect selected account", color = GlassPalette.TextPrimary) }
+    }
+}
+
 @Composable
 private fun GlassBottomBar(selectedTab: Int, onSelect: (Int) -> Unit) {
     val shape = RoundedCornerShape(28.dp)
@@ -313,6 +390,13 @@ private fun GlassBottomBar(selectedTab: Int, onSelect: (Int) -> Unit) {
                 icon = { Icon(Icons.Default.Folder, contentDescription = "Folder", tint = GlassPalette.TextPrimary) },
                 label = "Folder",
                 onClick = { onSelect(1) },
+            )
+            GlassNavItem(
+                modifier = Modifier.weight(1f),
+                selected = selectedTab == 2,
+                icon = { Icon(Icons.Default.Settings, contentDescription = "Settings", tint = GlassPalette.TextPrimary) },
+                label = "Settings",
+                onClick = { onSelect(2) },
             )
         }
     }
