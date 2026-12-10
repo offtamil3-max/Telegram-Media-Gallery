@@ -2,7 +2,7 @@ name: Android Build
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, "restore/multi-account-player-glass-ui" ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
