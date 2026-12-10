@@ -57,7 +57,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.offtamil.telegrammediagallery.data.telegram.NativeTdLibGateway
-import com.offtamil.telegrammediagallery.data.telegram.TdLibGatewayHolder
 import com.offtamil.telegrammediagallery.data.telegram.TdLibParameters
 import com.offtamil.telegrammediagallery.domain.model.TelegramAuthState
 import com.offtamil.telegrammediagallery.domain.model.TelegramChat
