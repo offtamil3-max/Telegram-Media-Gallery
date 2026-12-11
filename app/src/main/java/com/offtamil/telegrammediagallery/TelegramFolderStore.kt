@@ -131,8 +131,8 @@ data class SavedTelegramMedia(
     }
 }
 
-class TelegramFolderStore(context: Context) {
-    private val prefs = context.getSharedPreferences("telegram_media_folders", Context.MODE_PRIVATE)
+class TelegramFolderStore(context: Context, accountId: String = "primary") {
+    private val prefs = context.getSharedPreferences("telegram_media_folders_${accountId}", Context.MODE_PRIVATE)
 
     private fun read(k: String) = runCatching { JSONArray(prefs.getString(k, "[]")) }.getOrDefault(JSONArray())
 
