@@ -111,7 +111,7 @@ private fun TelegramMediaGalleryApp() {
     var activeId by rememberSaveable { mutableStateOf(accounts.first().id) }
     val gateways = remember { mutableStateMapOf<String, NativeTdLibGateway>() }
     val gateway = remember(activeId) { gateways.getOrPut(activeId) { NativeTdLibGateway() } }
-    val folders = remember(activeId) { TelegramFolderStore(context.applicationContext) }
+    val folders = remember(activeId) { TelegramFolderStore(context.applicationContext, activeId) }
     val tdState by gateway.authorizationState.collectAsState()
     val authError by gateway.authError.collectAsState()
     val chats by gateway.chats.collectAsState()
