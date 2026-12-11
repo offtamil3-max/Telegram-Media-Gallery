@@ -1,6 +1,17 @@
 package com.offtamil.telegrammediagallery.presentation.telegram
 
 import android.net.Uri
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowCompat
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.TrackSelectionDialogBuilder
+import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.C
+import androidx.compose.ui.platform.LocalConfiguration
+import android.content.res.Configuration
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -514,6 +525,7 @@ private fun FullscreenTelegramVideo(
     }
 }
 
+@OptIn(UnstableApi::class)
 @Composable
 private fun TelegramVideoPlayer(
     m: TelegramMessage,
@@ -524,31 +536,67 @@ private fun TelegramVideoPlayer(
     active: Boolean,
 ) {
     val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val activity = context as? android.app.Activity
+    val trackSelector = remember(context, m.id) { DefaultTrackSelector(context) }
     val player = remember(m.id, mediaUri) {
-        ExoPlayer.Builder(context).build().apply {
-            val itemBuilder = MediaItem.Builder().setUri(mediaUri)
-            val validMime = m.mimeType?.takeIf {
-                it.isNotBlank() && it != "null" && it != "application/octet-stream"
+        ExoPlayer.Builder(context)
+            .setTrackSelector(trackSelector)
+            .build()
+            .apply {
+                val itemBuilder = MediaItem.Builder().setUri(mediaUri)
+                val validMime = m.mimeType?.takeIf {
+                    it.isNotBlank() && it != "null" && it != "application/octet-stream"
+                }
+                if (validMime != null) itemBuilder.setMimeType(validMime)
+                val mediaItem = itemBuilder.build()
+                if (isLocalFile) {
+                    setMediaItem(mediaItem)
+                } else {
+                    val factory = DefaultHttpDataSource.Factory()
+                        .setConnectTimeoutMs(15000)
+                        .setReadTimeoutMs(30000)
+                        .setAllowCrossProtocolRedirects(false)
+                    setMediaSource(
+                        ProgressiveMediaSource.Factory(factory, DefaultExtractorsFactory())
+                            .createMediaSource(mediaItem)
+                    )
+                }
+                if (m.mediaType == "Animation") {
+                    repeatMode = Player.REPEAT_MODE_ONE
+                    volume = 0f
+                }
+                playWhenReady = false
+                prepare()
             }
-            if (validMime != null) itemBuilder.setMimeType(validMime)
-            val mediaItem = itemBuilder.build()
-            if (isLocalFile) {
-                setMediaItem(mediaItem)
+    }
+    var resizeMode by remember(m.id) { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
+    var speedMenu by remember(m.id) { mutableStateOf(false) }
+    val speedOptions = listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 2.5f, 3.0f)
+
+    // Restore system bars when leaving landscape playback.
+    DisposableEffect(activity, isLandscape) {
+        val window = activity?.window
+        val decor = window?.decorView
+        val controller = if (window != null && decor != null) WindowInsetsControllerCompat(window, decor) else null
+        if (window != null && controller != null) {
+            WindowCompat.setDecorFitsSystemWindows(window, !isLandscape)
+            if (isLandscape) {
+                controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                controller.hide(WindowInsetsCompat.Type.systemBars())
             } else {
-                val factory = DefaultHttpDataSource.Factory()
-                    .setConnectTimeoutMs(15000)
-                    .setReadTimeoutMs(30000)
-                    .setAllowCrossProtocolRedirects(false)
-                setMediaSource(ProgressiveMediaSource.Factory(factory).createMediaSource(mediaItem))
+                controller.show(WindowInsetsCompat.Type.systemBars())
             }
-            if (m.mediaType == "Animation") {
-                repeatMode = Player.REPEAT_MODE_ONE
-                volume = 0f
+        }
+        onDispose {
+            if (window != null && controller != null) {
+                controller.show(WindowInsetsCompat.Type.systemBars())
+                WindowCompat.setDecorFitsSystemWindows(window, true)
             }
-            playWhenReady = false
-            prepare()
         }
     }
+
     LaunchedEffect(player, active) { if (active) player.play() else player.pause() }
     DisposableEffect(player, server) {
         onDispose {
@@ -561,13 +609,74 @@ private fun TelegramVideoPlayer(
     }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(
-            factory = { PlayerView(it).apply { this.player = player; useController = m.mediaType != "Animation" } },
-            update = { it.player = player },
+            factory = { PlayerView(it).apply {
+                this.player = player
+                useController = m.mediaType != "Animation"
+                setControllerAutoShow(true)
+                setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                setResizeMode(resizeMode)
+                keepScreenOn = true
+            } },
+            update = {
+                it.player = player
+                it.setResizeMode(resizeMode)
+                it.keepScreenOn = true
+            },
             modifier = Modifier.fillMaxSize(),
         )
+        if (m.mediaType != "Animation") {
+            Row(
+                Modifier.align(Alignment.TopStart).padding(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(onClick = {
+                    TrackSelectionDialogBuilder(context, "Audio track", player, C.TRACK_TYPE_AUDIO)
+                        .setShowDisableOption(true)
+                        .build()
+                        .show()
+                }) { Text("Audio", color = Color.White) }
+
+                TextButton(onClick = {
+                    TrackSelectionDialogBuilder(context, "Video quality / track", player, C.TRACK_TYPE_VIDEO)
+                        .setAllowAdaptiveSelections(true)
+                        .build()
+                        .show()
+                }) { Text("Quality", color = Color.White) }
+
+                Box {
+                    TextButton(onClick = { speedMenu = true }) {
+                        Text("${player.playbackParameters.speed}×", color = Color.White)
+                    }
+                    DropdownMenu(expanded = speedMenu, onDismissRequest = { speedMenu = false }) {
+                        speedOptions.forEach { speed ->
+                            DropdownMenuItem(
+                                text = { Text("${speed}×") },
+                                onClick = {
+                                    player.setPlaybackSpeed(speed)
+                                    speedMenu = false
+                                },
+                            )
+                        }
+                    }
+                }
+
+                TextButton(onClick = {
+                    resizeMode = if (resizeMode == AspectRatioFrameLayout.RESIZE_MODE_FIT) {
+                        AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                    } else {
+                        AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    }
+                }) {
+                    Text(
+                        if (resizeMode == AspectRatioFrameLayout.RESIZE_MODE_FIT) "Fit" else "Crop",
+                        color = Color.White,
+                    )
+                }
+            }
+        }
     }
 }
-
 @Composable
 fun FolderMediaViewerBridge(
     items: List<TelegramMessage>,
