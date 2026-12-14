@@ -40,14 +40,20 @@ jobs:
           test -f app/src/main/java/org/drinkless/tdlib/Client.java
           test -f app/src/main/java/org/drinkless/tdlib/TdApi.java
           test -f app/src/main/jniLibs/arm64-v8a/libtdjni.so
+      - name: Restore cached signing key (fallback)
+        id: signing-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: telegram-media-gallery-debug-signing-v1
       - name: Restore permanent Android signing key
-        id: signing-key
         shell: bash
         env:
           ANDROID_SIGNING_KEYSTORE_BASE64: ${{ secrets.ANDROID_SIGNING_KEYSTORE_BASE64 }}
           ANDROID_SIGNING_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEYSTORE_PASSWORD }}
           ANDROID_SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_SIGNING_KEY_ALIAS }}
           ANDROID_SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEY_PASSWORD }}
+          SIGNING_CACHE_HIT: ${{ steps.signing-cache.outputs.cache-hit }}
         run: |
           set -euo pipefail
           mkdir -p "$HOME/.android"
@@ -56,9 +62,14 @@ jobs:
             printf '%s' "$ANDROID_SIGNING_KEYSTORE_PASSWORD" > "$RUNNER_TEMP/signing-store-password"
             printf '%s' "$ANDROID_SIGNING_KEY_ALIAS" > "$RUNNER_TEMP/signing-key-alias"
             printf '%s' "$ANDROID_SIGNING_KEY_PASSWORD" > "$RUNNER_TEMP/signing-key-password"
-            echo "source=secret" >> "$GITHUB_OUTPUT"
+            echo "Using durable repository signing secret."
+          elif [ "$SIGNING_CACHE_HIT" = "true" ]; then
+            printf '%s' "android" > "$RUNNER_TEMP/signing-store-password"
+            printf '%s' "androiddebugkey" > "$RUNNER_TEMP/signing-key-alias"
+            printf '%s' "android" > "$RUNNER_TEMP/signing-key-password"
+            echo "::warning::Using the pinned signing-key cache fallback. Configure durable signing secrets to protect against cache eviction."
           else
-            echo "::error::Durable signing secrets are not configured. Refusing to use or generate an unverified signing identity."
+            echo "::error::No durable signing secret or cached signing key. Refusing to generate a replacement key."
             exit 1
           fi
           test -s "$HOME/.android/debug.keystore"
