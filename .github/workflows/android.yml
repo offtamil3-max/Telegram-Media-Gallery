@@ -84,7 +84,8 @@ jobs:
           ACTUAL=$(sed -n 's/^[[:space:]]*SHA256: //p' "$RUNNER_TEMP/signing-details.txt" | head -n1 | tr -d ': ' | tr '[:upper:]' '[:lower:]')
           EXPECTED="3b3b1794e36537ca0a5eb16519c357408f5bd2174965dd8e0543ec12e07dc0d5"
           if [ "$ACTUAL" != "$EXPECTED" ]; then
-            echo "::error::Signing certificate mismatch. Refusing to build an APK that cannot update the installed app."
+            echo "Detected signing certificate SHA-256: $ACTUAL"
+            echo "::error::Signing certificate mismatch. Build stopped before APK creation; update the pinned identity only after confirming this fingerprint."
             exit 1
           fi
           echo "Verified required signing certificate: $ACTUAL"
