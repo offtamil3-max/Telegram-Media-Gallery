@@ -41,3 +41,12 @@
 - Required repository Actions secrets: `ANDROID_SIGNING_KEYSTORE_BASE64`, `ANDROID_SIGNING_KEYSTORE_PASSWORD`, `ANDROID_SIGNING_KEY_ALIAS`, `ANDROID_SIGNING_KEY_PASSWORD`.
 - Important setup dependency: these secrets must contain the exact private keystore corresponding to fingerprint `3b3b1794...`. The certificate fingerprint alone cannot recreate the private key. Until these secrets are configured with that matching keystore, future builds will intentionally stop.
 - Existing installed app and its local data must not be uninstalled/cleared as a workaround.
+
+## 2026-12-14 — Landscape video side-gap / fill mode
+- User-reported issue: landscape video still leaves side gaps; requests the video image to cover the full screen.
+- Source inspection: `PlayerView` supports both FIT and ZOOM; the initial mode was FIT, which preserves the entire frame and can leave empty bars when the video and screen aspect ratios differ. The existing Crop control toggles between FIT and ZOOM.
+- Change: default fullscreen video resize mode to `RESIZE_MODE_ZOOM` (Crop/fill) so the video covers the display immediately; the existing control remains available to switch back to Fit.
+- Source commit: `5c6999f974b97b300c394b7d16a5dc71e2cdf591`.
+- Version: 1.8.8 / versionCode 24; version commit: `0dbbe1cda37dabb260cbc089d9efd390ba9b8a09`.
+- Build/device test: pending. This change crops some edges of videos when aspect ratios differ; it does not stretch or distort the image.
+- Signing identity remains pinned to the currently installed Clone certificate fingerprint `3b3b1794e36537ca0a5eb16519c357408f5bd2174965dd8e0543ec12e07dc0d5`. Workflow refuses to publish an APK unless the signing identity matches.
