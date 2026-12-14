@@ -27,6 +27,7 @@ fun TelegramConnectionScreen(
     onSubmitPhone: (String) -> Unit,
     onSubmitCode: (String) -> Unit,
     onSubmitPassword: (String) -> Unit,
+    onRetryInitialization: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var phone by remember { mutableStateOf("") }
@@ -118,6 +119,16 @@ fun TelegramConnectionScreen(
                         )
                         Button(onClick = { onSubmitPassword(password) }, modifier = Modifier.fillMaxWidth(), enabled = password.isNotBlank()) {
                             Text("Verify password")
+                        }
+                    }
+                    TelegramAuthState.WaitingForTdLibParameters -> {
+                        Button(onClick = onRetryInitialization, modifier = Modifier.fillMaxWidth()) {
+                            Text("Retry Telegram connection")
+                        }
+                    }
+                    is TelegramAuthState.Error -> {
+                        Button(onClick = onRetryInitialization, modifier = Modifier.fillMaxWidth()) {
+                            Text("Retry Telegram connection")
                         }
                     }
                     else -> Unit
