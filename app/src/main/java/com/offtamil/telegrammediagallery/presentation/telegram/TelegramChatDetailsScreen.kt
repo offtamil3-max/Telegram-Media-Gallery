@@ -214,9 +214,20 @@ import kotlinx.coroutines.launch
   val window=dialogWindow ?: activity?.window
   val decor=window?.decorView
   val controller=if(window!=null&&decor!=null) WindowInsetsControllerCompat(window,decor) else null
+  val originalCutoutMode=window?.attributes?.layoutInDisplayCutoutMode
   if(window!=null&&controller!=null){
+   if(isLandscape && android.os.Build.VERSION.SDK_INT>=28){
+    window.attributes=window.attributes.apply {
+     layoutInDisplayCutoutMode=if(android.os.Build.VERSION.SDK_INT>=30)
+      android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+     else android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+    }
+   }
+   // The player Dialog has its own window: let its black surface extend behind
+   // the camera cutout and hide the navigation/status bars in landscape.
    WindowCompat.setDecorFitsSystemWindows(window,!isLandscape)
    if(isLandscape){
+    window.decorView.setBackgroundColor(android.graphics.Color.BLACK)
     controller.systemBarsBehavior=WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
     controller.hide(WindowInsetsCompat.Type.systemBars())
    }else controller.show(WindowInsetsCompat.Type.systemBars())
@@ -225,6 +236,9 @@ import kotlinx.coroutines.launch
    if(window!=null&&controller!=null){
     controller.show(WindowInsetsCompat.Type.systemBars())
     WindowCompat.setDecorFitsSystemWindows(window,true)
+    if(originalCutoutMode!=null && android.os.Build.VERSION.SDK_INT>=28){
+     window.attributes=window.attributes.apply { layoutInDisplayCutoutMode=originalCutoutMode }
+    }
    }
   }
  }
