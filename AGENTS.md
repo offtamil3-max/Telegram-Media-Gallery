@@ -32,3 +32,18 @@
 - Do not remove existing features unless the user explicitly asks for their removal.
 - Before editing, inspect the current clone branch and understand the affected code; make focused changes and run the available build/tests.
 - Routine APK builds and downloads must be generated from the Clone branch, not the Stable branch.
+
+## 4. Clone backup, retirement, and fresh-clone recovery
+
+- A user request to "delete the Clone", "remove the Clone", or similar MUST NOT trigger immediate deletion of the Clone branch, files, commits, build artifacts, or its development history.
+- Before retiring or replacing a Clone, first preserve its complete state in a separate backup/archive branch, for example `archive/clone-stable-1.8.3-<date-or-id>`, pointing to the exact current Clone HEAD. Never overwrite an existing archive branch.
+- Also create or update a durable `CLONE_UPDATE_LOG.md` on the archive branch. Record the archived Clone HEAD SHA, archive date, all known feature additions/removals/fixes, important implementation decisions, relevant commits, build/test outcomes, known bugs, and unfinished work. Include links or exact refs where available. Do not claim a feature exists unless verified from the archived source/history.
+- Preserve the entire Git history by keeping the archive branch. Do not squash, rewrite, force-push, or delete the archived history as part of retirement.
+- Verify that the archive branch points to the intended Clone commit and that `CLONE_UPDATE_LOG.md` is committed and readable BEFORE taking any deletion or replacement action.
+- Even after backup verification, do not delete the old Clone branch unless the user gives a separate, explicit instruction to delete it. If the user only says "delete the Clone", treat that as a request to prepare a safe retirement: archive and verify first, then stop and ask for explicit confirmation before deleting the old branch.
+- If the user asks for a fresh Clone from Stable, create a NEW uniquely named Clone branch from the exact protected Stable ref `restore/stable-tmg-1.8.3`. Do not reset or repurpose the old Clone branch. Keep the archive branch intact.
+- A fresh Clone must initially be an exact source copy of Stable. Do not silently carry over previous Clone changes during the initial copy.
+- When the user later asks to bring selected previous work into the fresh Clone, consult `CLONE_UPDATE_LOG.md` and the archived source/history. Re-apply only the features, fixes, or commits the user explicitly selects, adapting them to the fresh Clone and validating each change. Never bulk-copy all old Clone work by default.
+- If the user says to restore the previous Clone work, first identify what is in the archive and summarize the recoverable changes; then follow the user's stated scope. Preserve both the fresh Clone and archive so recovery remains reversible.
+- Never modify Stable while archiving, creating a fresh Clone, or recovering selected work. Stable remains read-only unless the user separately gives explicit authorization for a specified promotion.
+
