@@ -61,3 +61,12 @@
 - Only after the complete feature inventory is reconciled and all feasible required checks pass, summarize the exact commits/features and test evidence, then obtain the user's explicit authorization to promote that identified scope. A general statement that the Clone is ready is not by itself permission to write to Stable unless it clearly authorizes promotion.
 - Promotion must preserve all verified Clone features and must never overwrite the protected Stable history or remove the Clone development branch. Keep a rollback path and verify the resulting Stable build independently.
 - Until that future explicit promotion approval, Stable remains strictly read-only and all work remains on Clone.
+
+## 6. Permanent APK signing identity (critical)
+- The currently installed Clone line is signed with certificate SHA-256 fingerprint `3b3b1794e36537ca0a5eb16519c357408f5bd2174965dd8e0543ec12e07dc0d5`. Treat this fingerprint as the required signing identity for all future in-place updates unless the user explicitly authorizes a new app identity / data migration.
+- Never generate a replacement debug keystore, rotate signing keys, or publish an APK with a different certificate. A versionCode increase does not make a differently signed APK updatable.
+- The Android build workflow must verify the keystore certificate fingerprint against the pinned value before building and fail closed on missing/mismatched keys.
+- The signing keystore must be persisted durably in GitHub Actions secrets (base64-encoded keystore plus its password and alias credentials), not rely only on an evictable Actions cache. Do not commit keystore files, passwords, or private key material to Git.
+- After the user configures durable signing secrets, restore that keystore for every build and verify the resulting APK certificate fingerprint equals the pinned value before uploading or publishing it.
+- Never tell the user to uninstall the currently installed app to work around a signature mismatch; protect app-private Telegram session, password, account, folder and favourite data.
+- If the required private key cannot be recovered from the currently active signing store/cache, stop and explain that a compatible in-place APK cannot be produced from the certificate alone. Do not silently switch signing identities.
