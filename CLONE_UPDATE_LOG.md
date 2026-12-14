@@ -59,3 +59,14 @@
 - Bumped Clone APK to version 1.8.9 / versionCode 25.
 - Build and artifact verification: pending GitHub Actions run.
 - Data note: uninstalling the previous app may remove local app data and its Telegram login session. Telegram cloud content remains in Telegram; local app-only data may not transfer.
+
+
+## 2026-12-14 — Landscape camera cutout / black edge fullscreen fix
+- User-reported issue after installing Clone APK 1.8.9: landscape video does not fill the full display at the camera-punch-hole / display-cutout edge; requested full-screen fill or black fill only in the unused edge.
+- Source inspection: the in-app video is rendered by Media3 inside a Compose Dialog with a separate Android window. Existing immersive mode hid system bars on that window, but did not explicitly opt the window into display-cutout layout. The Dialog already has a black fullscreen Compose surface.
+- Change: for landscape playback, set the actual Dialog window to `LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS` on API 30+ and `SHORT_EDGES` on API 28–29, keep edge-to-edge layout and immersive system bars, and set the window decor background to black so any remaining cutout/system-excluded edge is black rather than the previous grey background. Restore the previous cutout mode and system bars when leaving the player.
+- Source commit: `7838ecee5ca18cbc9b55f97c6ac8d4a4df4804c4`.
+- Version: 1.9.0 / versionCode 26; version commit: pending.
+- Build and APK artifact/signature verification: pending GitHub Actions.
+- Device validation: pending user test on the phone; OEM display-cutout policy can still constrain the exact edge-to-edge area.
+- Stable branch remains untouched; all changes are Clone-only.
