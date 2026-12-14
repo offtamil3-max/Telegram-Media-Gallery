@@ -70,6 +70,7 @@ jobs:
           cp "$APK" app/build/outputs/apk/debug/telegram-media-gallery.apk
           cd app/build/outputs/apk/debug
           sha256sum telegram-media-gallery.apk > telegram-media-gallery.apk.sha256
+          apksigner verify --print-certs telegram-media-gallery.apk > telegram-media-gallery-signing-certificate.txt
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
@@ -77,6 +78,7 @@ jobs:
           path: |
             app/build/outputs/apk/debug/telegram-media-gallery.apk
             app/build/outputs/apk/debug/telegram-media-gallery.apk.sha256
+            app/build/outputs/apk/debug/telegram-media-gallery-signing-certificate.txt
       - name: Read app version metadata
         id: app-version
         shell: bash
