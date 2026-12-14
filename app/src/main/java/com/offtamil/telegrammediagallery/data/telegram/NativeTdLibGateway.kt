@@ -120,6 +120,15 @@ class NativeTdLibGateway : TdLibGateway {
         }
     }
 
+    /** Retry TDLib parameter submission without deleting or recreating its local session. */
+    fun retryInitialization() {
+        if (client == null) {
+            mutableAuthorizationState.value = TelegramAuthState.Error("TDLib client is not available. Restart the app and try again.")
+        } else {
+            configureTdLib()
+        }
+    }
+
     private fun configureTdLib() {
         val p = parameters ?: return
         val request = TdApi.SetTdlibParameters(
@@ -138,7 +147,13 @@ class NativeTdLibGateway : TdLibGateway {
             Build.VERSION.RELEASE ?: "",
             p.applicationVersion,
         )
-        send(request)
+        send(request) { result ->
+            if (result is TdApi.Error) {
+                mutableAuthorizationState.value = TelegramAuthState.Error(
+                    "TDLib setup failed (${result.code}): ${result.message}"
+                )
+            }
+        }
     }
 
 
