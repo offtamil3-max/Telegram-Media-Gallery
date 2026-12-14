@@ -50,3 +50,12 @@
 - Version: 1.8.8 / versionCode 24; version commit: `0dbbe1cda37dabb260cbc089d9efd390ba9b8a09`.
 - Build/device test: pending. This change crops some edges of videos when aspect ratios differ; it does not stretch or distort the image.
 - Signing identity remains pinned to the currently installed Clone certificate fingerprint `3b3b1794e36537ca0a5eb16519c357408f5bd2174965dd8e0543ec12e07dc0d5`. Workflow refuses to publish an APK unless the signing identity matches.
+
+
+## 2026-12-14 — Rotate Clone APK signing identity (user-authorized fresh install)
+- User explicitly chose to uninstall the previously installed app and install a fresh APK signed with the newly generated keystore; this is a new signing identity and is not an in-place update of the previous installation.
+- Durable GitHub Actions signing secrets were loaded successfully in workflow run #203. The verified keystore certificate SHA-256 fingerprint is `9fb67ba382f3b6b1db939d632ef148d6cd3e2bace5c5c24094a09f6ff678f388`.
+- Updated both pre-build and post-build signing fingerprint pins in `.github/workflows/android.yml` to the observed fingerprint. Stable branch remains untouched.
+- Bumped Clone APK to version 1.8.9 / versionCode 25.
+- Build and artifact verification: pending GitHub Actions run.
+- Data note: uninstalling the previous app may remove local app data and its Telegram login session. Telegram cloud content remains in Telegram; local app-only data may not transfer.
