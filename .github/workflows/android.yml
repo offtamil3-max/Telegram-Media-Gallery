@@ -82,7 +82,7 @@ jobs:
           KEY_PASS=$(cat "$RUNNER_TEMP/signing-key-password")
           keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass "$STORE_PASS" -alias "$KEY_ALIAS" -keypass "$KEY_PASS" > "$RUNNER_TEMP/signing-details.txt"
           ACTUAL=$(sed -n 's/^[[:space:]]*SHA256: //p' "$RUNNER_TEMP/signing-details.txt" | head -n1 | tr -d ': ' | tr '[:upper:]' '[:lower:]')
-          EXPECTED="3b3b1794e36537ca0a5eb16519c357408f5bd2174965dd8e0543ec12e07dc0d5"
+          EXPECTED="9fb67ba382f3b6b1db939d632ef148d6cd3e2bace5c5c24094a09f6ff678f388"
           if [ "$ACTUAL" != "$EXPECTED" ]; then
             echo "Detected signing certificate SHA-256: $ACTUAL"
             echo "::error::Signing certificate mismatch. Build stopped before APK creation; update the pinned identity only after confirming this fingerprint."
@@ -110,7 +110,7 @@ jobs:
           test -x "$APKSIGNER"
           "$APKSIGNER" verify --print-certs telegram-media-gallery.apk > telegram-media-gallery-signing-certificate.txt
           ACTUAL=$(sed -n 's/.*certificate SHA-256 digest: //p' telegram-media-gallery-signing-certificate.txt | head -n1 | tr -d ': ' | tr '[:upper:]' '[:lower:]')
-          EXPECTED="3b3b1794e36537ca0a5eb16519c357408f5bd2174965dd8e0543ec12e07dc0d5"
+          EXPECTED="9fb67ba382f3b6b1db939d632ef148d6cd3e2bace5c5c24094a09f6ff678f388"
           test "$ACTUAL" = "$EXPECTED" || { echo "::error::Built APK signing certificate does not match the installed app."; exit 1; }
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
