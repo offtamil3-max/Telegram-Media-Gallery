@@ -47,3 +47,17 @@
 - If the user says to restore the previous Clone work, first identify what is in the archive and summarize the recoverable changes; then follow the user's stated scope. Preserve both the fresh Clone and archive so recovery remains reversible.
 - Never modify Stable while archiving, creating a fresh Clone, or recovering selected work. Stable remains read-only unless the user separately gives explicit authorization for a specified promotion.
 
+## 5. Clone feature completeness and future Stable promotion gate
+
+- Treat the Clone branch as the complete development source of truth for all new features, fixes, UI changes, settings, and behavior until the user explicitly authorizes promotion.
+- The user intends to add and test features incrementally on Clone. Do not ask the user to restate the Clone-only workflow or the preservation requirements for every later feature request.
+- Every future feature request applies to Clone only by default. Keep existing Clone features working; do not silently remove, replace, weaken, or omit any previously added feature while implementing a new one.
+- Maintain a verifiable feature/change inventory for Clone (update `CLONE_UPDATE_LOG.md` on Clone as work accumulates, recording feature scope, relevant commit SHAs, tests, build outcomes, known issues, and unfinished work). Verify the actual source before recording a feature as implemented.
+- When the user eventually says the Clone is ready and explicitly asks to promote it to Stable, do NOT promote immediately. First perform a full source and behavior audit of the exact Clone state proposed for promotion.
+- Compare the complete Clone feature inventory and source against the protected Stable baseline. Account for every Clone-only feature, fix, UI change, data migration, configuration, permission, dependency, and workflow change. No requested or working Clone feature may be left behind in Stable.
+- Run all available automated tests, static/build checks, APK build and artifact verification, and targeted regression checks for existing features. Test critical user-data behavior, including in-place update/signing compatibility, Telegram login and TDLib session persistence, app password, account switching, folders, favorites, and settings whenever applicable.
+- Record test evidence and results. Clearly list any untested behavior, environment limitation, unresolved bug, or risk. Never claim literal 100% verification when a behavior could not be tested.
+- If any feature is missing, any regression is found, or a critical test is incomplete, stop promotion, fix it on Clone, rebuild, and repeat the relevant checks. Do not promote a partial set merely to meet a deadline.
+- Only after the complete feature inventory is reconciled and all feasible required checks pass, summarize the exact commits/features and test evidence, then obtain the user's explicit authorization to promote that identified scope. A general statement that the Clone is ready is not by itself permission to write to Stable unless it clearly authorizes promotion.
+- Promotion must preserve all verified Clone features and must never overwrite the protected Stable history or remove the Clone development branch. Keep a rollback path and verify the resulting Stable build independently.
+- Until that future explicit promotion approval, Stable remains strictly read-only and all work remains on Clone.
