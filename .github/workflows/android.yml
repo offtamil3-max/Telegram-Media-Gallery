@@ -70,7 +70,9 @@ jobs:
           cp "$APK" app/build/outputs/apk/debug/telegram-media-gallery.apk
           cd app/build/outputs/apk/debug
           sha256sum telegram-media-gallery.apk > telegram-media-gallery.apk.sha256
-          apksigner verify --print-certs telegram-media-gallery.apk > telegram-media-gallery-signing-certificate.txt
+          APKSIGNER=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -type f -name apksigner | sort -V | tail -n1)
+          test -x "$APKSIGNER"
+          "$APKSIGNER" verify --print-certs telegram-media-gallery.apk > telegram-media-gallery-signing-certificate.txt
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
