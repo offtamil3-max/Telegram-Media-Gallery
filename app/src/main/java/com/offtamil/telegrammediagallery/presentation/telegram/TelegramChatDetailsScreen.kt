@@ -201,7 +201,8 @@ import kotlinx.coroutines.launch
   playWhenReady=false
   prepare()
  }}
- var resizeMode by remember(m.id){mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT)}
+ // Start in fill-screen mode so landscape videos cover the display; users can switch back to Fit.
+ var resizeMode by remember(m.id){mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_ZOOM)}
  var speedMenu by remember(m.id){mutableStateOf(false)}
  val speedOptions=listOf(0.5f,0.75f,1.0f,1.25f,1.5f,1.75f,2.0f,2.5f,3.0f)
  // Keep the video's original aspect ratio by default. Cropping is an explicit user choice.
