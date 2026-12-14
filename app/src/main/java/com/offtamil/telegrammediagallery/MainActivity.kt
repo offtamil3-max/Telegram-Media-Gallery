@@ -249,6 +249,7 @@ class MainActivity : ComponentActivity() {
   Text("Security",style=MaterialTheme.typography.titleMedium)
   OutlinedButton(onClick=onSetPassword,modifier=Modifier.fillMaxWidth()){Text("Set Password")}
   Text("App password is required to open the app and switch accounts.",style=MaterialTheme.typography.bodySmall)
+  UpdateCheckerCard()
   Text("Account switch",style=MaterialTheme.typography.titleMedium)
   Text("Each account uses its own Telegram session, saved folders and favourites.",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
   LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)){
