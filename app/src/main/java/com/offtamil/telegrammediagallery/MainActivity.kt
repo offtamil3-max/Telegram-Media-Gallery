@@ -4,6 +4,9 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -48,8 +51,24 @@ data class TelegramAccountEntry(val id:String,val label:String)
 class MainActivity : ComponentActivity() {
  override fun onCreate(savedInstanceState: Bundle?) {
   super.onCreate(savedInstanceState)
-  setContent { MaterialTheme { Surface(Modifier.fillMaxSize(), color=MaterialTheme.colorScheme.background) { TelegramMediaGalleryApp() } } }
+  setContent { MaterialTheme { Surface(Modifier.fillMaxSize(), color=MaterialTheme.colorScheme.background) { AppPasswordGate() } } }
  }
+}
+
+@Composable private fun AppPasswordGate() {
+ val context=LocalContext.current
+ val prefs=remember { context.getSharedPreferences("app_security",Context.MODE_PRIVATE) }
+ var unlocked by remember { mutableStateOf(!AppPasswordStore.isConfigured(prefs)) }
+ var password by remember { mutableStateOf("") }
+ var error by remember { mutableStateOf("") }
+ if (!unlocked) {
+  Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.Center) {
+   Text("Enter Password",style=MaterialTheme.typography.headlineMedium)
+   OutlinedTextField(value=password,onValueChange={password=it;error=""},label={Text("Password")},singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password),modifier=Modifier.fillMaxWidth())
+   if(error.isNotBlank()) Text(error,color=MaterialTheme.colorScheme.error)
+   Button(onClick={if(AppPasswordStore.verify(prefs,password)){unlocked=true;password=""}else error="Incorrect password"},modifier=Modifier.fillMaxWidth()){Text("Unlock")}
+  }
+ } else TelegramMediaGalleryApp()
 }
 
 @Composable private fun TelegramMediaGalleryApp() {
@@ -96,6 +115,13 @@ class MainActivity : ComponentActivity() {
  var folderDialog by remember { mutableStateOf(false) }
  var folderName by remember { mutableStateOf("") }
  var revision by remember { mutableIntStateOf(0) }
+ var switchTarget by remember { mutableStateOf<String?>(null) }
+ var switchPassword by remember { mutableStateOf("") }
+ var switchError by remember { mutableStateOf("") }
+ var showSetPassword by remember { mutableStateOf(false) }
+ var newPassword by remember { mutableStateOf("") }
+ var confirmPassword by remember { mutableStateOf("") }
+ var passwordMessage by remember { mutableStateOf("") }
  LaunchedEffect(chat?.id, activeId) {
   val chatId = chat?.id ?: return@LaunchedEffect
   // Wait until TDLib has opened this chat before restoring its saved position.
@@ -147,7 +173,7 @@ class MainActivity : ComponentActivity() {
  }}) { padding ->
   when {
    tab==2 -> AccountSettingsScreen(accounts,activeId,
-    onSelect={id->activeId=id;chat=null},
+    onSelect={id->if(id!=activeId){val p=context.getSharedPreferences("app_security",Context.MODE_PRIVATE);if(AppPasswordStore.isConfigured(p)){switchTarget=id;switchPassword="";switchError=""}else{activeId=id;chat=null}}},
     onAdd={
      val id=UUID.randomUUID().toString()
      accounts.add(TelegramAccountEntry(id,"Telegram account ${accounts.size+1}"))
@@ -155,7 +181,7 @@ class MainActivity : ComponentActivity() {
      activeId=id
      chat=null
     },
-    onConnect={tab=0;chat=null},
+    onConnect={tab=0;chat=null},onSetPassword={showSetPassword=true},
     modifier=Modifier.padding(padding))
    tab==1 -> key(activeId,revision) { TelegramFoldersScreen(store=folders,gateway=gateway,modifier=Modifier.padding(padding),onCreateFolder={folderDialog=true},onShare={media->scope.launch{shareSavedMedia(context,gateway,media,true)}},onOpenFile={media->scope.launch{shareSavedMedia(context,gateway,media,false)}}) }
    auth==TelegramAuthState.Ready && chat!=null -> TelegramChatDetailsScreen(
@@ -203,13 +229,26 @@ class MainActivity : ComponentActivity() {
   }},
   confirmButton={TextButton(enabled=folderName.isNotBlank(),onClick={folders.createFolder(folderName.trim());pending?.let{folders.addToFolder(folderName.trim(),it)};revision++;pending=null;folderDialog=false;folderName=""}){Text("Create & Add")}},
   dismissButton={TextButton(onClick={folderDialog=false;pending=null;folderName=""}){Text("Cancel")}})
+ if(switchTarget!=null) AlertDialog(onDismissRequest={switchTarget=null;switchPassword="";switchError=""},title={Text("Confirm Account Switch")},text={Column {
+  Text("Enter your app password to switch Telegram account.")
+  OutlinedTextField(value=switchPassword,onValueChange={switchPassword=it;switchError=""},label={Text("Password")},singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password))
+  if(switchError.isNotBlank()) Text(switchError,color=MaterialTheme.colorScheme.error)
+ }},confirmButton={TextButton(onClick={val p=context.getSharedPreferences("app_security",Context.MODE_PRIVATE);if(AppPasswordStore.verify(p,switchPassword)){activeId=switchTarget!!;chat=null;switchTarget=null;switchPassword=""}else switchError="Incorrect password"}){Text("Verify & Switch")}},dismissButton={TextButton(onClick={switchTarget=null;switchPassword="";switchError=""}){Text("Cancel")}})
+ if(showSetPassword) AlertDialog(onDismissRequest={showSetPassword=false;newPassword="";confirmPassword=""},title={Text("Set Password")},text={Column {
+  OutlinedTextField(value=newPassword,onValueChange={newPassword=it;passwordMessage=""},label={Text("New password")},singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password))
+  OutlinedTextField(value=confirmPassword,onValueChange={confirmPassword=it;passwordMessage=""},label={Text("Confirm password")},singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password))
+  if(passwordMessage.isNotBlank()) Text(passwordMessage,color=MaterialTheme.colorScheme.error)
+ }},confirmButton={TextButton(onClick={when {newPassword.length<4->passwordMessage="Password must be at least 4 characters";newPassword!=confirmPassword->passwordMessage="Passwords do not match";else->{AppPasswordStore.set(context.getSharedPreferences("app_security",Context.MODE_PRIVATE),newPassword);Toast.makeText(context,"Password set successfully",Toast.LENGTH_SHORT).show();showSetPassword=false;newPassword="";confirmPassword=""}}}){Text("Set Password")}},dismissButton={TextButton(onClick={showSetPassword=false;newPassword="";confirmPassword=""}){Text("Cancel")}})
 }
 
 @Composable private fun AccountSettingsScreen(
- accounts:List<TelegramAccountEntry>,activeId:String,onSelect:(String)->Unit,onAdd:()->Unit,onConnect:()->Unit,modifier:Modifier=Modifier
+ accounts:List<TelegramAccountEntry>,activeId:String,onSelect:(String)->Unit,onAdd:()->Unit,onConnect:()->Unit,onSetPassword:()->Unit,modifier:Modifier=Modifier
 ){
  Column(modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
   Text("Settings",style=MaterialTheme.typography.headlineMedium)
+  Text("Security",style=MaterialTheme.typography.titleMedium)
+  OutlinedButton(onClick=onSetPassword,modifier=Modifier.fillMaxWidth()){Text("Set Password")}
+  Text("App password is required to open the app and switch accounts.",style=MaterialTheme.typography.bodySmall)
   Text("Account switch",style=MaterialTheme.typography.titleMedium)
   Text("Each account uses its own Telegram session, saved folders and favourites.",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
   LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)){
