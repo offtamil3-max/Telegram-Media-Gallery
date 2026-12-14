@@ -32,6 +32,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -187,6 +189,7 @@ import kotlinx.coroutines.launch
  val configuration=LocalConfiguration.current
  val isLandscape=configuration.orientation==Configuration.ORIENTATION_LANDSCAPE
  val activity=context as? android.app.Activity
+ val composeView=LocalView.current
  val trackSelector=remember(context,m.id){DefaultTrackSelector(context)}
  val player=remember(m.id,server.url){ExoPlayer.Builder(context).setTrackSelector(trackSelector).build().apply{
   // Do not force every Telegram file to video/mp4. Let Media3 sniff the container
@@ -202,8 +205,12 @@ import kotlinx.coroutines.launch
  var speedMenu by remember(m.id){mutableStateOf(false)}
  val speedOptions=listOf(0.5f,0.75f,1.0f,1.25f,1.5f,1.75f,2.0f,2.5f,3.0f)
  // Keep the video's original aspect ratio by default. Cropping is an explicit user choice.
- DisposableEffect(activity,isLandscape){
-  val window=activity?.window
+ // The video is hosted inside Compose Dialog, which owns a separate Android Window.
+ // Hiding bars on Activity.window leaves the Dialog window inset, causing the visible
+ // top/bottom gaps in landscape. Apply immersive mode to the actual dialog window.
+ DisposableEffect(activity,composeView,isLandscape){
+  val dialogWindow=(composeView.parent as? DialogWindowProvider)?.window
+  val window=dialogWindow ?: activity?.window
   val decor=window?.decorView
   val controller=if(window!=null&&decor!=null) WindowInsetsControllerCompat(window,decor) else null
   if(window!=null&&controller!=null){
