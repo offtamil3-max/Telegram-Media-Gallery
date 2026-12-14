@@ -214,6 +214,7 @@ class MainActivity : ComponentActivity() {
     },
     {v->scope.launch{runCatching{gateway.checkAuthenticationCode(v)}}},
     {v->scope.launch{runCatching{gateway.checkAuthenticationPassword(v)}}},
+    { gateway.retryInitialization() },
     Modifier.padding(padding))
   }
  }
