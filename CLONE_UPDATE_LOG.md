@@ -23,3 +23,13 @@
 - Tests: pending GitHub Actions build and artifact verification. Real-device landscape playback test is still required.
 - Separate pending user test: after installing this update, test in-place update/data preservation (do not uninstall first), including Telegram login/session, app password, accounts, folders and favourites. Do not mark this complete until user confirms results.
 - Known limitation: immersive fullscreen behavior cannot be fully verified without running the APK on a physical Android device.
+
+## 2026-12-14 — TDLib initialization diagnostics and retry
+- User-reported issue: after attempting the 1.8.6 APK update, Android reported package conflict; the app then displayed TDLib initializing and no phone-number field.
+- Confirmed source behavior: phone-number input is shown only after TDLib emits `AuthorizationStateWaitPhoneNumber`. The app was left in `WaitingForTdLibParameters`; parameter-request errors were previously ignored by the generic request handler.
+- Change: surface the exact TDLib `SetTdlibParameters` error in the connection screen and add a retry action that resubmits parameters without deleting or recreating the TDLib database/session directories.
+- Added signing certificate fingerprint output to the APK build artifact so it can be compared against the certificate of the currently installed app. This is diagnostic only; it does not change signing identity.
+- Source commits and build result: pending.
+- Version: 1.8.7 / versionCode 23.
+- Important: the package conflict is not yet resolved. It strongly suggests Android rejected the APK because its signing certificate differs from the installed package, but the installed APK certificate must be compared before confirming. Do not uninstall or clear app data.
+- User's post-update data-preservation test remains pending; the 1.8.6 APK was not successfully installed according to the user's screenshot.
