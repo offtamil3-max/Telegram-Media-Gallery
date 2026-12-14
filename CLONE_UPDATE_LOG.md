@@ -33,3 +33,11 @@
 - Version: 1.8.7 / versionCode 23.
 - Important: the package conflict is not yet resolved. It strongly suggests Android rejected the APK because its signing certificate differs from the installed package, but the installed APK certificate must be compared before confirming. Do not uninstall or clear app data.
 - User's post-update data-preservation test remains pending; the 1.8.6 APK was not successfully installed according to the user's screenshot.
+
+## 2026-12-14 — Pin permanent signing identity to currently installed Clone
+- User confirmed the newer Clone APK is already installed and Telegram phone-number registration/login has been completed in it; no need to recover or reinstall the older APK.
+- The active installed APK signing certificate SHA-256 is `3b3b1794e36537ca0a5eb16519c357408f5bd2174965dd8e0543ec12e07dc0d5`.
+- Future APKs must use exactly this signing identity. The workflow now requires durable GitHub Actions secrets for the keystore and credentials, verifies the keystore certificate before building, and verifies the final APK certificate before artifact upload. It fails closed rather than generating/using a different key.
+- Required repository Actions secrets: `ANDROID_SIGNING_KEYSTORE_BASE64`, `ANDROID_SIGNING_KEYSTORE_PASSWORD`, `ANDROID_SIGNING_KEY_ALIAS`, `ANDROID_SIGNING_KEY_PASSWORD`.
+- Important setup dependency: these secrets must contain the exact private keystore corresponding to fingerprint `3b3b1794...`. The certificate fingerprint alone cannot recreate the private key. Until these secrets are configured with that matching keystore, future builds will intentionally stop.
+- Existing installed app and its local data must not be uninstalled/cleared as a workaround.
