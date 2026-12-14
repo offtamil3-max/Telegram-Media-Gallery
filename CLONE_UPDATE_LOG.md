@@ -1,0 +1,25 @@
+# Clone Update Log
+
+## Current development line
+- Branch: `clone/stable-1.8.3`
+- Stable branch `restore/stable-tmg-1.8.3` remains protected and untouched.
+- Keep this log updated for every Clone feature/fix and build.
+
+## Existing Clone update system (implemented before this log was created)
+- In-app GitHub Releases update checker in Settings.
+- User-approved APK download and Android Package Installer handoff through FileProvider.
+- APK signing cache restoration; build fails safely if the prior signing identity is unavailable.
+- APK checksum generation, artifact upload, and Clone pre-release publication.
+- Version 1.8.5 / versionCode 21 was built successfully in GitHub Actions run #182 (run ID `49296381241`); real-device in-place update/data-preservation test was still pending.
+- Relevant implementation commits: `794db98028c2e02feae073daccb786984a50ab61`, `c25d6b1e1ab5761ec29df7e2bb776bbae64adc6e`, `35faa15a089b66353ca945123ad91bc607f5eb28`, `1147dd6ab967e4a76fa67f7ad71b90b4b035902d`, `821eda64d2a9a44cfd9d302f512113114dfee31a`, `1d1bfe0428c8524fab77d3ec960622770a60c607`, `038f0c7134a036cd1dbf0e338e7bbfe761e78ee7`.
+
+## 2026-12-14 — Landscape video fullscreen insets
+- Scope: fix only the top/bottom system-bar gaps when opening a video in landscape fullscreen.
+- Root cause from source inspection: video playback is hosted in a Compose `Dialog`, which owns a separate Android window. Immersive system-bar handling was applied to `Activity.window`, leaving the Dialog window inset.
+- Change: resolve the actual Compose Dialog window through `DialogWindowProvider` and apply immersive system-bar hiding / edge-to-edge fitting to that window; restore system bars when the player is disposed or returns to portrait.
+- Source commit: `6634865e59c5d7aeb97057c4dfe53b8c2300c85c`.
+- Version bumped for distributable Clone APK: `1.8.6`, versionCode `22`.
+- Version commit: `74973be5558a47083ec3196a4ae5897452384f20`.
+- Tests: pending GitHub Actions build and artifact verification. Real-device landscape playback test is still required.
+- Separate pending user test: after installing this update, test in-place update/data preservation (do not uninstall first), including Telegram login/session, app password, accounts, folders and favourites. Do not mark this complete until user confirms results.
+- Known limitation: immersive fullscreen behavior cannot be fully verified without running the APK on a physical Android device.
