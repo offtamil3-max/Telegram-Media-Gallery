@@ -81,7 +81,7 @@ jobs:
         if: github.ref == 'refs/heads/clone/stable-1.8.3' && github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: clone-v${{ github.run_number }}-${{ github.sha }}
+          tag_name: clone-v1.8.5-code-21-${{ github.run_number }}-${{ github.sha }}
           name: Clone update build ${{ github.run_number }}
           target_commitish: clone/stable-1.8.3
           prerelease: true
