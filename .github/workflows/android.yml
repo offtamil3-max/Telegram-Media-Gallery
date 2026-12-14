@@ -77,11 +77,20 @@ jobs:
           path: |
             app/build/outputs/apk/debug/telegram-media-gallery.apk
             app/build/outputs/apk/debug/telegram-media-gallery.apk.sha256
+      - name: Read app version metadata
+        id: app-version
+        shell: bash
+        run: |
+          VERSION_NAME=$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n1)
+          VERSION_CODE=$(sed -n 's/^[[:space:]]*versionCode = \([0-9][0-9]*\).*/\1/p' app/build.gradle.kts | head -n1)
+          test -n "$VERSION_NAME" && test -n "$VERSION_CODE"
+          echo "name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
       - name: Publish Clone update release
         if: github.ref == 'refs/heads/clone/stable-1.8.3' && github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: clone-v1.8.5-code-21-${{ github.run_number }}-${{ github.sha }}
+          tag_name: clone-v${{ steps.app-version.outputs.name }}-code-${{ steps.app-version.outputs.code }}-${{ github.run_number }}-${{ github.sha }}
           name: Clone update build ${{ github.run_number }}
           target_commitish: clone/stable-1.8.3
           prerelease: true
