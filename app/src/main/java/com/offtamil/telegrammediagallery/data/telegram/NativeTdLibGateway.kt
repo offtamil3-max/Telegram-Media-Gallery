@@ -489,7 +489,7 @@ class NativeTdLibGateway : TdLibGateway {
         // Search chats already known to this Telegram account as well as Telegram's
         // public directory. This gateway is account-scoped, so results never leak
         // between signed-in accounts.
-        send(TdApi.SearchChats(titleQuery, 100)) { result ->
+        send(TdApi.SearchChats(titleQuery, null, 100)) { result ->
             if (publicSearchQuery != query || result !is TdApi.Chats) return@send
             result.chatIds.forEach { id ->
                 send(TdApi.GetChat(id)) { chatResult ->
