@@ -100,3 +100,12 @@
 - Source commit: `7bcc3e6745d39fff15a0f6b3432311de55d79620`.
 - Version: 1.9.2 / versionCode 28; version commit: `cf735c74c6c9e15a96d3d90b46de07a413a23c89`.
 - Build/device validation: pending GitHub Actions and user test. Stable branch remains untouched.
+
+
+## 2026-12-15 — Build #226 and strict UI-only agent rule
+- Settings account-action consolidation is included in Clone v1.9.2 / versionCode 28, source commit `cf735c74c6c9e15a96d3d90b46de07a413a23c89`.
+- GitHub Actions Build #226 / run ID `49442795078` succeeded. Job ID `152196222892`. Run URL: https://github.com/offtamil3-max/Telegram-Media-Gallery/actions/runs/49442795078
+- Artifact: `telegram-media-gallery-debug`, ID `16835425130`, digest `sha256:1d64b4430164f71ccf762b0026385ba1f495897fd90e97a83fd045df6a2a7071`, expires 2027-03-15.
+- User reports in-app update download/install flow now works successfully. Preserve it and test it during future release changes.
+- Agent policy updated: design/UI requests are strictly limited to the exact user-requested UI elements. No unrelated UI or non-UI changes; ask permission if broader changes are technically required.
+- Stable branch remains untouched.
