@@ -87,6 +87,7 @@ class MainActivity : ComponentActivity() {
   accountPrefs.edit().putString("accounts",array.toString()).apply()
  }
  var activeId by rememberSaveable { mutableStateOf(accounts.first().id) }
+ var pendingNewAccountId by rememberSaveable { mutableStateOf<String?>(null) }
  val gateways= remember { mutableStateMapOf<String,NativeTdLibGateway>() }
  val gateway=remember(activeId){gateways.getOrPut(activeId){NativeTdLibGateway()}}
  val folders=remember(activeId){TelegramFolderStore(context,activeId)}
@@ -98,6 +99,14 @@ class MainActivity : ComponentActivity() {
  val scope= rememberCoroutineScope()
  val missing=BuildConfig.TELEGRAM_API_ID<=0 || BuildConfig.TELEGRAM_API_HASH.isBlank()
  val auth=if(missing) TelegramAuthState.Error("Telegram API ID / API Hash are not configured in GitHub Actions secrets.") else tdState
+ LaunchedEffect(pendingNewAccountId, auth) {
+  val newId = pendingNewAccountId
+  if (newId != null && auth == TelegramAuthState.Ready) {
+   accounts.add(TelegramAccountEntry(newId, "Telegram account ${accounts.size + 1}"))
+   persistAccounts()
+   pendingNewAccountId = null
+  }
+ }
  LaunchedEffect(activeId,missing) { if(!missing) gateway.initialize(TdLibParameters(
   apiId=BuildConfig.TELEGRAM_API_ID, apiHash=BuildConfig.TELEGRAM_API_HASH,
   databaseDirectory=context.getDir("tdlib_$activeId",Context.MODE_PRIVATE).absolutePath,
@@ -177,9 +186,9 @@ class MainActivity : ComponentActivity() {
     onSelect={id->if(id!=activeId){val p=context.getSharedPreferences("app_security",Context.MODE_PRIVATE);if(AppPasswordStore.isConfigured(p)){switchTarget=id;switchPassword="";switchError=""}else{activeId=id;chat=null}}},
     onAdd={
      val id=UUID.randomUUID().toString()
-     accounts.add(TelegramAccountEntry(id,"Telegram account ${accounts.size+1}"))
-     persistAccounts()
+     pendingNewAccountId=id
      activeId=id
+     tab=0
      chat=null
     },
     onConnect={tab=0;chat=null},onSetPassword={showSetPassword=true},
