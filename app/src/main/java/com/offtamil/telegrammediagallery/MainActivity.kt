@@ -55,6 +55,13 @@ import java.util.concurrent.Executor
 
 data class TelegramAccountEntry(val id:String,val label:String)
 
+/** Keeps one TDLib client per account alive while the app-lock UI is shown/hidden. */
+private object TelegramGatewayRegistry {
+ private val gateways = mutableMapOf<String, NativeTdLibGateway>()
+ @Synchronized fun get(accountId: String): NativeTdLibGateway =
+  gateways.getOrPut(accountId) { NativeTdLibGateway() }
+}
+
 class MainActivity : FragmentActivity() {
  override fun onCreate(savedInstanceState: Bundle?) {
   super.onCreate(savedInstanceState)
@@ -74,9 +81,10 @@ class MainActivity : FragmentActivity() {
  var error by remember { mutableStateOf("") }
  var manualFallback by rememberSaveable { mutableStateOf(false) }
  var promptActive by remember { mutableStateOf(false) }
+ var lifecycleAttempt by remember { mutableIntStateOf(0) }
  val type=AppPasswordStore.credentialType(prefs)
 
- LaunchedEffect(unlocked,biometricEnabled,biometricAvailable,manualFallback) {
+ LaunchedEffect(unlocked,biometricEnabled,biometricAvailable,manualFallback,lifecycleAttempt) {
   if(configured && !unlocked && biometricEnabled && biometricAvailable && !manualFallback && !promptActive) {
    promptActive=true
    showBiometricPrompt(context,"Unlock Telegram Media Gallery",{
@@ -95,6 +103,13 @@ class MainActivity : FragmentActivity() {
       credential=""
       error=""
       manualFallback=false
+     }
+    }
+    androidx.lifecycle.Lifecycle.Event.ON_START -> {
+     if(configured && !unlocked) {
+      manualFallback=false
+      error=""
+      lifecycleAttempt++
      }
     }
     else -> Unit
@@ -130,7 +145,9 @@ private fun showBiometricPrompt(context: Context, title: String, onSuccess: () -
  val prompt = BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), object : BiometricPrompt.AuthenticationCallback() {
   override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) { onSuccess() }
   override fun onAuthenticationError(errorCode: Int, errString: CharSequence) { onError(errString.toString()) }
-  override fun onAuthenticationFailed() { onError("Biometric not recognized. Try again.") }
+  // A non-matching fingerprint is not a terminal prompt error. Android keeps
+  // the biometric sheet open so the user can retry without falling back to PIN.
+  override fun onAuthenticationFailed() { }
  })
  val info = BiometricPrompt.PromptInfo.Builder()
   .setTitle(title)
@@ -165,11 +182,17 @@ private fun showBiometricPrompt(context: Context, title: String, onSuccess: () -
   accounts.forEach{array.put(JSONObject().put("id",it.id).put("label",it.label))}
   accountPrefs.edit().putString("accounts",array.toString()).apply()
  }
- var activeId by rememberSaveable { mutableStateOf(accounts.first().id) }
+ var activeId by remember {
+  mutableStateOf(
+   accountPrefs.getString("active_account_id", accounts.first().id)
+    ?.takeIf { savedId -> accounts.any { it.id == savedId } }
+    ?: accounts.first().id
+  )
+ }
+ LaunchedEffect(activeId) { accountPrefs.edit().putString("active_account_id", activeId).apply() }
  var pendingNewAccountId by rememberSaveable { mutableStateOf<String?>(null) }
  var pendingNewAccountPhone by rememberSaveable { mutableStateOf("") }
- val gateways= remember { mutableStateMapOf<String,NativeTdLibGateway>() }
- val gateway=remember(activeId){gateways.getOrPut(activeId){NativeTdLibGateway()}}
+ val gateway=remember(activeId){TelegramGatewayRegistry.get(activeId)}
  val folders=remember(activeId){TelegramFolderStore(context,activeId)}
  val tdState by gateway.authorizationState.collectAsState()
  val chats by gateway.chats.collectAsState()
