@@ -70,3 +70,12 @@
 - Build and APK artifact/signature verification: pending GitHub Actions.
 - Device validation: pending user test on the phone; OEM display-cutout policy can still constrain the exact edge-to-edge area.
 - Stable branch remains untouched; all changes are Clone-only.
+
+
+## 2026-12-15 — Case-insensitive local search and public Telegram channel discovery
+- User-reported issue: chat/channel search required exact capitalization and only found channels already present in the account's chat list. Requested case-insensitive name matching, public username / t.me link lookup, and the ability to join a public channel from search before browsing its media.
+- Change: trim local search input and apply case-insensitive title matching; add TDLib public-directory search by title/username, exact public username resolution for @username and t.me links, a separate public results section, and a Join action. After TDLib confirms joining, the channel is opened so its messages/media can load through the existing chat details screen.
+- Public discovery is limited to chats/channels exposed by Telegram's public search API. Private or invite-only channels are not searchable by public username; invite-link joining is not part of this change.
+- Version: 1.9.1 / versionCode 27.
+- Source commit and CI/device validation: pending.
+- Stable branch remains read-only; changes are Clone-only.
