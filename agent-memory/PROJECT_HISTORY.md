@@ -84,3 +84,9 @@ The user wants a Telegram-connected media manager/player with a file-manager-lik
 - User reports that downloading and installing an update through the app's own in-app update flow now works successfully. This is USER-REPORTED / user-tested; CI does not independently verify the phone's end-to-end installer flow. Preserve this working feature during future changes.
 - New mandatory rule for all agents/tools/skills/connectors: when the user requests design/UI changes, modify only the exact requested UI elements. Do not touch unrelated screens, business logic, Telegram/TDLib, authentication, sessions, storage, media handling, APIs, dependencies, permissions, signing/build configuration or navigation behavior. If a UI request requires non-UI changes, stop and ask permission.
 - Root `AGENTS.md` and `agent-memory/OPERATING_RULES.md` updated to enforce this boundary.
+
+
+## 2026-12-15 — Account-add UX clarification
+- The earlier combined `Manage / Add Telegram account` button and dialog with Add/Open options did not match the user's intent.
+- Correct requirement: only one visible `＋ Add Telegram account` button. Tapping it immediately creates/selects a new account and presents the phone-number login/OTP verification flow. Do not show an intermediate choice dialog or an Open selected account button.
+- Keep existing account cards for switching existing accounts. Existing per-account TDLib session/data paths remain unchanged.
