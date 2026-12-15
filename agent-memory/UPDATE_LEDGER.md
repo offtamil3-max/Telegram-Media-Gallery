@@ -81,3 +81,14 @@ Append-only operational history. Newest entries go at the bottom. Never delete f
 - Version bumped to 1.9.3 / code 29, commit `397a31c564e11d59ed619fb8a6bf9bbc17450745`.
 - CI/device validation: PENDING / NOT TESTED.
 - Scope: Settings account-action UI and version metadata only; no TDLib/auth/session/database logic intentionally changed. Stable branch untouched.
+
+
+## 2026-12-15 — Fix new-account flow ordering (phone/OTP before account activation)
+- Branch: `clone/stable-1.8.3`.
+- User requirement: tapping the one Add Telegram account button must first show phone number entry; after submitting phone, verify Telegram OTP (and 2-step password if requested); only once authorization succeeds should the second account be added/active. No premature Account 2 row/Active status in Settings.
+- Source change: `MainActivity.kt` stages a temporary account ID in `pendingNewAccountId`, switches to Telegram tab immediately, and creates/persists the account list entry only after auth reaches `TelegramAuthState.Ready`. New TDLib database/media paths remain isolated per temporary ID; existing account session paths unchanged.
+- Source commit: `65b30e88778c36c6c0f124aefcdde660074ffe8f`.
+- Version: 1.9.4 / code 30; commit `b19c13b4c217c45bf4e6f2db47cc859a5b158b4b`.
+- Scope: account-add navigation/state only. No changes to Telegram authentication implementation, TDLib methods, or existing account-switch logic.
+- CI: PENDING. Device validation: NOT TESTED.
+- Next: build on Clone; verify tap Add -> phone input screen immediately, submit phone -> OTP screen, successful OTP -> account becomes listed/active and chats open. Verify cancel/error does not add a phantom account.
