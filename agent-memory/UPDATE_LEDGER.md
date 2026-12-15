@@ -176,3 +176,10 @@ Append-only operational history. Newest entries go at the bottom. Never delete f
 - Device tests NOT TESTED: run same query on main account and second account; switch accounts without changing query and verify results refresh for the selected account; test title/name and @username / t.me lookups; verify Join/Open actions.
 - Deferred (not modified in this task): persist active account selection across process death/Recents; app lock/TDLib reinitialization on resume; retry/chat load failures. Do not claim these are fixed.
 - Scope: Clone only; Stable unchanged; package ID and signing setup unchanged.
+
+
+## Build #299 failure and correction — 2026-12-15
+- Build #299 / run 49467473935 FAILED at `:app:compileDebugKotlin` in `NativeTdLibGateway.kt:492`.
+- Exact cause from CI log: `TdApi.SearchChats` constructor in the bundled TDLib requires `(query: String, typeFilter: TdApi.SearchChatTypeFilter, limit: Int)`; implementation passed only `(query, limit)`. Signing certificate verification succeeded before compilation. APK verification/upload/release steps were skipped; no APK artifact exists for this run.
+- Clone-only correction commit `b1a5b561e35440129fe27be0723dd5bf25313c9d`: pass `null` type filter and limit 100 (`TdApi.SearchChats(titleQuery, null, 100)`). This is a compile-signature correction, not a behavior test.
+- Rebuild required. Keep version 1.10.0 / code 36 because no distributable APK was produced from failed run. Verify new run and artifact before reporting readiness.
