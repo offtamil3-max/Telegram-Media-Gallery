@@ -67,3 +67,11 @@ Update this file after every task/build attempt.
 - Included: Add Telegram account now goes directly to phone login; account is saved/listed only after successful Telegram authorization.
 - Device test remains required: Add -> phone number -> OTP -> optional 2-step password -> new account appears Active only after successful auth.
 - In every future APK/build response, include version, exact changes, run link, and artifact link.
+
+
+## Latest security and chat pin changes — v1.9.5 / code 31
+- Build the Clone branch and inspect full CI logs before sharing an APK.
+- Test credential type selection, 4/6/8 PIN enforcement, password confirmation, 3x3 pattern confirm/unlock, old password hash compatibility, and account-switch verification.
+- Test biometric enable prompt, app unlock via fingerprint and face where Android reports BIOMETRIC_WEAK available, cancel/failure behavior, and manual credential fallback. Do not claim face support on the user's model until verified; OEM face unlock may not be exposed to BiometricPrompt.
+- Test pin/unpin from both overflow and long-press menus; verify Telegram confirms operation, correct toast feedback, pinned section/order update, unpin return to normal list, and 10-chat cap message.
+- Version 1.9.5 / versionCode 31. CI/device validation pending.
