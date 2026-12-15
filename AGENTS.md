@@ -85,3 +85,14 @@
 - Treat the 9fb fingerprint as the latest CI signing identity, but do not assume it matches the APK currently installed on the user's physical device unless independently verified. Before future signing changes, compare the actual installed certificate and stop if uncertain.
 - The user's current requirement is in-place updating without uninstalling and without losing app data. Never suggest uninstalling/clearing data as a routine workaround. APK extraction location/folder does not determine update compatibility.
 - For every new APK, preserve the installed app's signing certificate, package ID and data paths; increment versionCode; verify APK certificate before release.
+
+
+## 9. Strict user-scoped UI/design changes (critical)
+- When the user asks to change APK/app design, appearance, layout, styling, UI/UX, or visual organization — including when using any skill, connector, agent, or external design tool — treat the request as a UI-only task by default.
+- Modify ONLY the exact screen, component, control, text, spacing, color, typography, layout or interaction explicitly requested by the user. Do not redesign neighboring screens or make unsolicited improvements.
+- Do NOT change business logic, Telegram/TDLib behavior, authentication, account/session handling, database/storage paths, file/media handling, permissions, networking, APIs, dependencies, build/signing configuration, package ID, navigation semantics, or other non-UI code as part of a UI-only request.
+- Preserve every existing function and behavior. A visual change must not remove, hide, disable, or weaken existing functionality unless the user explicitly asks for that exact behavior change.
+- Do not infer extra changes from a screenshot or design reference. Reproduce only the specific requested change; keep all other visible and hidden behavior unchanged.
+- If the requested UI change cannot be implemented without touching non-UI logic or changing behavior, STOP and explain the dependency. Ask for permission before expanding scope.
+- Before editing, list the exact UI files/components in scope and inspect them. After editing, review the diff to ensure unrelated files/logic were not changed. Record scope and verification in Agent Memory and CLONE_UPDATE_LOG.
+- This rule applies equally to work performed through skills, connectors, code generators, design tools, and other agents. Tool choice does not grant permission to expand scope.
