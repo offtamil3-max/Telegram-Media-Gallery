@@ -68,7 +68,7 @@ class MainActivity : FragmentActivity() {
  var error by remember { mutableStateOf("") }
  val type=AppPasswordStore.credentialType(prefs)
  val biometricEnabled=prefs.getBoolean(AppPasswordStore.BIOMETRIC_ENABLED,false)
- val biometricAvailable=BiometricManager.from(context).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)==BiometricManager.BIOMETRIC_SUCCESS
+ val biometricAvailable=BiometricManager.from(context).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK)==BiometricManager.BIOMETRIC_SUCCESS
  if (!unlocked) {
   Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.Center) {
    Text("Unlock Telegram Media Gallery",style=MaterialTheme.typography.headlineMedium)
@@ -86,8 +86,8 @@ private fun showBiometricPrompt(context: Context, title: String, onSuccess: () -
  val activity = generateSequence(context) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<FragmentActivity>().firstOrNull()
  if (activity == null) { onError("Biometric authentication is unavailable in this screen."); return }
  val manager = BiometricManager.from(activity)
- val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL
- val availability = manager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+ val authenticators = BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+ val availability = manager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK)
  if (availability != BiometricManager.BIOMETRIC_SUCCESS) { onError("Set up fingerprint or supported face unlock in Android Settings first."); return }
  val prompt = BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), object : BiometricPrompt.AuthenticationCallback() {
   override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) { onSuccess() }
@@ -159,6 +159,7 @@ private fun showBiometricPrompt(context: Context, title: String, onSuccess: () -
  var switchTarget by remember { mutableStateOf<String?>(null) }
  var switchPassword by remember { mutableStateOf("") }
  var switchError by remember { mutableStateOf("") }
+ var switchCredential by remember { mutableStateOf("") }
  var showSetPassword by remember { mutableStateOf(false) }
 
  LaunchedEffect(chat?.id, activeId) {
@@ -212,7 +213,7 @@ private fun showBiometricPrompt(context: Context, title: String, onSuccess: () -
  }}) { padding ->
   when {
    tab==2 -> AccountSettingsScreen(accounts,activeId,
-    onSelect={id->if(id!=activeId){val p=context.getSharedPreferences("app_security",Context.MODE_PRIVATE);if(AppPasswordStore.isConfigured(p)){switchTarget=id;switchPassword="";switchError=""}else{activeId=id;chat=null}}},
+    onSelect={id->if(id!=activeId){val p=context.getSharedPreferences("app_security",Context.MODE_PRIVATE);if(AppPasswordStore.isConfigured(p)){switchTarget=id;switchPassword="";switchCredential="";switchError=""}else{activeId=id;chat=null}}},
     onAdd={
      val id=UUID.randomUUID().toString()
      pendingNewAccountId=id
@@ -276,11 +277,11 @@ private fun showBiometricPrompt(context: Context, title: String, onSuccess: () -
   }},
   confirmButton={TextButton(enabled=folderName.isNotBlank(),onClick={folders.createFolder(folderName.trim());pending?.let{folders.addToFolder(folderName.trim(),it)};revision++;pending=null;folderDialog=false;folderName=""}){Text("Create & Add")}},
   dismissButton={TextButton(onClick={folderDialog=false;pending=null;folderName=""}){Text("Cancel")}})
- if(switchTarget!=null) AlertDialog(onDismissRequest={switchTarget=null;switchPassword="";switchError=""},title={Text("Confirm Account Switch")},text={Column {
-  Text("Enter your app password to switch Telegram account.")
-  OutlinedTextField(value=switchPassword,onValueChange={switchPassword=it;switchError=""},label={Text("Password")},singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password))
+ if(switchTarget!=null) AlertDialog(onDismissRequest={switchTarget=null;switchPassword="";switchCredential="";switchError=""},title={Text("Confirm Account Switch")},text={Column {
+  Text("Verify your app lock to switch Telegram account.")
+  CredentialEntry(AppPasswordStore.credentialType(context.getSharedPreferences("app_security",Context.MODE_PRIVATE)),switchCredential,{switchCredential=it;switchError=""})
   if(switchError.isNotBlank()) Text(switchError,color=MaterialTheme.colorScheme.error)
- }},confirmButton={TextButton(onClick={val p=context.getSharedPreferences("app_security",Context.MODE_PRIVATE);if(AppPasswordStore.verify(p,switchPassword)){activeId=switchTarget!!;chat=null;switchTarget=null;switchPassword=""}else switchError="Incorrect password"}){Text("Verify & Switch")}},dismissButton={TextButton(onClick={switchTarget=null;switchPassword="";switchError=""}){Text("Cancel")}})
+ }},confirmButton={TextButton(onClick={val p=context.getSharedPreferences("app_security",Context.MODE_PRIVATE);if(AppPasswordStore.verify(p,switchCredential)){activeId=switchTarget!!;chat=null;switchTarget=null;switchPassword=""}else switchError="Incorrect password"}){Text("Verify & Switch")}},dismissButton={TextButton(onClick={switchTarget=null;switchPassword="";switchError=""}){Text("Cancel")}})
  if(showSetPassword) SetCredentialDialog(onDismiss={showSetPassword=false},onSave={credentialType,secret ->
   AppPasswordStore.set(context.getSharedPreferences("app_security",Context.MODE_PRIVATE),secret,credentialType)
   Toast.makeText(context,"App lock saved successfully",Toast.LENGTH_SHORT).show()
@@ -297,10 +298,11 @@ private fun showBiometricPrompt(context: Context, title: String, onSuccess: () -
   OutlinedButton(onClick=onSetPassword,modifier=Modifier.fillMaxWidth()){Text("Set Password")}
   Text("Choose a full password, 4/6/8-digit PIN or pattern. Biometrics can be enabled after setting an app lock.",style=MaterialTheme.typography.bodySmall)
   val securityPrefs=LocalContext.current.getSharedPreferences("app_security",Context.MODE_PRIVATE)
-  val biometricAvailable=BiometricManager.from(LocalContext.current).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)==BiometricManager.BIOMETRIC_SUCCESS
+  var biometricEnabled by remember { mutableStateOf(securityPrefs.getBoolean(AppPasswordStore.BIOMETRIC_ENABLED,false)) }
+  val biometricAvailable=BiometricManager.from(LocalContext.current).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK)==BiometricManager.BIOMETRIC_SUCCESS
   Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
    Column(Modifier.weight(1f)){Text("Fingerprint / Face unlock",style=MaterialTheme.typography.titleSmall);Text(if(biometricAvailable)"Use your phone biometrics to unlock the app." else "Enroll a supported fingerprint or face lock in Android Settings.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
-   Switch(checked=securityPrefs.getBoolean(AppPasswordStore.BIOMETRIC_ENABLED,false),onCheckedChange=onBiometricToggle,enabled=AppPasswordStore.isConfigured(securityPrefs)&&biometricAvailable)
+   Switch(checked=biometricEnabled,onCheckedChange={enabled -> onBiometricToggle(enabled); if(!enabled) biometricEnabled=false else biometricEnabled=true},enabled=AppPasswordStore.isConfigured(securityPrefs)&&biometricAvailable)
   }
   UpdateCheckerCard()
   Text("Account switch",style=MaterialTheme.typography.titleMedium)
