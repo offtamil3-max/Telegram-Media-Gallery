@@ -10,4 +10,5 @@ data class TelegramChat(
     val avatarFileId: Int? = null,
     val avatarPath: String? = null,
     val isPinned: Boolean = false,
+    val isMember: Boolean = true,
 )
