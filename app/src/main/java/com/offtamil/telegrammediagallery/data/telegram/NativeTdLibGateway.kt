@@ -23,6 +23,9 @@ class NativeTdLibGateway : TdLibGateway {
 
     private val mutableChats = MutableStateFlow<List<TelegramChat>>(emptyList())
     override val chats: StateFlow<List<TelegramChat>> = mutableChats
+    private val mutablePublicSearchResults = MutableStateFlow<List<TelegramChat>>(emptyList())
+    val publicSearchResults: StateFlow<List<TelegramChat>> = mutablePublicSearchResults
+    @Volatile private var publicSearchQuery: String = ""
     private val mutableChatMessages = MutableStateFlow<List<TelegramMessage>>(emptyList())
     override val chatMessages: StateFlow<List<TelegramMessage>> = mutableChatMessages
     private val mutableMessageHistoryLoading = MutableStateFlow(false)
@@ -420,6 +423,86 @@ class NativeTdLibGateway : TdLibGateway {
         }
     }
 
+    /**
+     * Searches Telegram's public directory by title or username. This is separate
+     * from the local chat list, so channels the account has not joined can appear.
+     */
+    fun searchPublicChats(rawQuery: String) {
+        val query = rawQuery.trim()
+        publicSearchQuery = query
+        mutablePublicSearchResults.value = emptyList()
+        if (mutableAuthorizationState.value != TelegramAuthState.Ready || query.length < 2) return
+
+        val username = query
+            .removePrefix("https://t.me/")
+            .removePrefix("http://t.me/")
+            .removePrefix("t.me/")
+            .removePrefix("@")
+            .substringBefore("/")
+            .trim()
+        val isUsernameLookup = query.startsWith("@") || query.contains("t.me/")
+
+        send(TdApi.SearchPublicChats(query.removePrefix("@"))) { result ->
+            if (publicSearchQuery != query || result !is TdApi.Chats) return@send
+            result.chatIds.forEach { id ->
+                send(TdApi.GetChat(id)) { chatResult ->
+                    if (publicSearchQuery != query || chatResult !is TdApi.Chat) return@send
+                    publishPublicSearchChat(chatResult, query)
+                }
+            }
+        }
+
+        // Resolve an exact @username or t.me link as well as prefix/title search.
+        if (isUsernameLookup && username.isNotBlank()) {
+            send(TdApi.SearchPublicChat(username)) { result ->
+                if (publicSearchQuery == query && result is TdApi.Chat) {
+                    publishPublicSearchChat(result, query)
+                }
+            }
+        }
+    }
+
+    private fun publishPublicSearchChat(chat: TdApi.Chat, query: String) {
+        val kind = when (val type = chat.type) {
+            is TdApi.ChatTypeSupergroup -> if (type.isChannel) "Channel" else "Group"
+            is TdApi.ChatTypeBasicGroup -> "Group"
+            is TdApi.ChatTypePrivate -> "Private chat"
+            else -> "Chat"
+        }
+        val avatarId = chat.photo?.small?.id
+        if (avatarId != null) downloadThumbnail(avatarId)
+        val item = TelegramChat(
+            id = chat.id,
+            title = chat.title,
+            kind = kind,
+            lastMessagePreview = "",
+            unreadCount = chat.unreadCount,
+            order = 0L,
+            avatarFileId = avatarId,
+            avatarPath = avatarId?.let { mutableDownloadedFiles.value[it] },
+            isPinned = false,
+            isMember = chat.positions.isNotEmpty(),
+        )
+        val current = mutablePublicSearchResults.value.filterNot { it.id == item.id }
+        mutablePublicSearchResults.value = (current + item)
+            .filter { it.title.contains(query.removePrefix("@"), ignoreCase = true) ||
+                query.removePrefix("@").let { q -> q.isNotBlank() && item.title.isNotBlank() } }
+            .take(30)
+    }
+
+    /** Join a discovered public channel; only publish it as joined after TDLib confirms. */
+    fun joinPublicChat(chatId: Long, onJoined: (TelegramChat) -> Unit) {
+        if (mutableAuthorizationState.value != TelegramAuthState.Ready) return
+        send(TdApi.JoinChat(chatId)) { result ->
+            if (result is TdApi.Chat) {
+                chatCache[result.id] = result
+                publishChats()
+                val joined = mutableChats.value.firstOrNull { it.id == result.id }
+                if (joined != null) onJoined(joined)
+            }
+        }
+    }
+
     /** Pin or unpin a chat in Telegram's main chat list. */
     fun setChatPinned(chatId: Long, pinned: Boolean) {
         if (mutableAuthorizationState.value != TelegramAuthState.Ready) return
@@ -483,6 +566,7 @@ class NativeTdLibGateway : TdLibGateway {
                 avatarFileId = avatarId,
                 avatarPath = avatarId?.let { mutableDownloadedFiles.value[it] },
                 isPinned = chat.positions.any { it.list is TdApi.ChatListMain && it.isPinned },
+                isMember = chat.positions.isNotEmpty(),
             )
         }.sortedWith(compareByDescending<TelegramChat> { it.order }.thenByDescending { it.id })
     }
