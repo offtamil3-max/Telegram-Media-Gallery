@@ -133,3 +133,11 @@
 - Artifact: `telegram-media-gallery-debug`, ID `16837665241`, ZIP https://api.github.com/repos/offtamil3-max/Telegram-Media-Gallery/actions/artifacts/16837665241/zip; expires 2027-03-15; digest `sha256:54f7bb9b4c72013576646dcf74b206530117095105331020f4590dfc3b4d1e3f`.
 - CI verified APK build/signature and artifact upload. Phone/OTP behavior still needs user device verification.
 - Agent response rule: always provide version, included changes, run link and artifact link for each build/update; run link must be provided even when pending or failed.
+
+
+## 2026-12-15 — App lock choices, biometric unlock and chat pin feedback (v1.9.5 / code 31)
+- App lock setup now offers full password, 4/6/8-digit PIN, and 3x3 pattern with confirmation. Credentials remain stored as salted PBKDF2 hashes; legacy password hashes remain compatible.
+- Added fingerprint / supported face biometric unlock via AndroidX BiometricPrompt (BIOMETRIC_WEAK), with Android device-credential fallback and manual app-lock fallback. Face support depends on whether the phone exposes face unlock to Android BiometricPrompt.
+- Account switching uses the selected credential type too.
+- Chat pin/unpin keeps existing More menu and long-press menu; TDLib result is now checked and success/error feedback is shown. Existing pinned sorting and 10-chat cap retained.
+- Version 1.9.5 / code 31. CI and device validation pending. Stable branch untouched.
