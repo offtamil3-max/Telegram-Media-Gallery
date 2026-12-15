@@ -247,7 +247,11 @@ private fun showBiometricPrompt(context: Context, title: String, onSuccess: () -
      if (shouldPin && chats.count { it.isPinned } >= 10) {
       Toast.makeText(context, "You can pin up to 10 chats.", Toast.LENGTH_SHORT).show()
      } else {
-      gateway.setChatPinned(target.id, shouldPin)
+      gateway.setChatPinned(target.id, shouldPin) { success, message ->
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+         Toast.makeText(context, if(success) { if(shouldPin) "Chat pinned" else "Chat unpinned" } else "Pin update failed: ${message ?: "Unknown error"}", Toast.LENGTH_SHORT).show()
+        }
+       }
      }
     },
     downloadedFiles,
