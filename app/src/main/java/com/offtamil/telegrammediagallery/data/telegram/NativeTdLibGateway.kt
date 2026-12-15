@@ -9,6 +9,11 @@ import org.drinkless.tdlib.TdApi
 import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * TDLib Java/JNI implementation. TDLib callbacks arrive on its receiver thread;
@@ -32,7 +37,9 @@ class NativeTdLibGateway : TdLibGateway {
     val messageHistoryLoading: StateFlow<Boolean> = mutableMessageHistoryLoading
     private val mutableMessageHistoryError = MutableStateFlow<String?>(null)
     val messageHistoryError: StateFlow<String?> = mutableMessageHistoryError
-    @Volatile private var historyRequestInFlight = false
+    private val historyMutex = Mutex()
+    private val tdlibParametersSubmitted = AtomicBoolean(false)
+    @Volatile private var waitingForTdlibParameters = false
     private val mutableActiveChatId = MutableStateFlow<Long?>(null)
     override val activeChatId: StateFlow<Long?> = mutableActiveChatId
     private val mutableDownloadedFiles = MutableStateFlow<Map<Int, String>>(emptyMap())
@@ -90,76 +97,93 @@ class NativeTdLibGateway : TdLibGateway {
 
     private fun handleAuthorizationState(state: TdApi.AuthorizationState) {
         when (state) {
-            is TdApi.AuthorizationStateWaitTdlibParameters -> configureTdLib()
-            is TdApi.AuthorizationStateWaitPhoneNumber ->
+            is TdApi.AuthorizationStateWaitTdlibParameters -> {
+                waitingForTdlibParameters = true
+                configureTdLib()
+            }
+            is TdApi.AuthorizationStateWaitPhoneNumber -> {
+                waitingForTdlibParameters = false
                 mutableAuthorizationState.value = TelegramAuthState.WaitingForPhoneNumber
-            is TdApi.AuthorizationStateWaitEmailAddress ->
+            }
+            is TdApi.AuthorizationStateWaitEmailAddress -> {
+                waitingForTdlibParameters = false
                 mutableAuthorizationState.value = TelegramAuthState.WaitingForEmailAddress
-            is TdApi.AuthorizationStateWaitEmailCode ->
+            }
+            is TdApi.AuthorizationStateWaitEmailCode -> {
+                waitingForTdlibParameters = false
                 mutableAuthorizationState.value = TelegramAuthState.WaitingForEmailCode
-            is TdApi.AuthorizationStateWaitCode ->
+            }
+            is TdApi.AuthorizationStateWaitCode -> {
+                waitingForTdlibParameters = false
                 mutableAuthorizationState.value = TelegramAuthState.WaitingForCode
-            is TdApi.AuthorizationStateWaitRegistration ->
+            }
+            is TdApi.AuthorizationStateWaitRegistration -> {
+                waitingForTdlibParameters = false
                 mutableAuthorizationState.value = TelegramAuthState.WaitingForRegistration
-            is TdApi.AuthorizationStateWaitPassword ->
-                mutableAuthorizationState.value =
-                    TelegramAuthState.WaitingForPassword(state.passwordHint)
+            }
+            is TdApi.AuthorizationStateWaitPassword -> {
+                waitingForTdlibParameters = false
+                mutableAuthorizationState.value = TelegramAuthState.WaitingForPassword(state.passwordHint)
+            }
             is TdApi.AuthorizationStateReady -> {
+                waitingForTdlibParameters = false
                 mutableAuthorizationState.value = TelegramAuthState.Ready
                 if (!initialChatLoadRequested) {
                     initialChatLoadRequested = true
                     send(TdApi.LoadChats(TdApi.ChatListMain(), 100))
                 }
             }
-            is TdApi.AuthorizationStateLoggingOut ->
+            is TdApi.AuthorizationStateLoggingOut -> {
+                waitingForTdlibParameters = false
                 mutableAuthorizationState.value = TelegramAuthState.LoggingOut
-            is TdApi.AuthorizationStateClosing ->
+            }
+            is TdApi.AuthorizationStateClosing -> {
+                waitingForTdlibParameters = false
                 mutableAuthorizationState.value = TelegramAuthState.Closing
-            is TdApi.AuthorizationStateClosed ->
+            }
+            is TdApi.AuthorizationStateClosed -> {
+                waitingForTdlibParameters = false
                 mutableAuthorizationState.value = TelegramAuthState.Closed
-            else ->
-                mutableAuthorizationState.value =
-                    TelegramAuthState.Error("Unsupported Telegram authorization state")
+            }
+            else -> {
+                waitingForTdlibParameters = false
+                mutableAuthorizationState.value = TelegramAuthState.Error("Unsupported Telegram authorization state")
+            }
         }
     }
 
-    /** Retry TDLib parameter submission without deleting or recreating its local session. */
+    /** Retry only while TDLib explicitly requests parameters; never resend after state advances. */
     fun retryInitialization() {
         if (client == null) {
-            mutableAuthorizationState.value = TelegramAuthState.Error("TDLib client is not available. Restart the app and try again.")
-        } else {
+            mutableAuthorizationState.value = TelegramAuthState.Error("Telegram client is not initialized. Return to the account and try again.")
+        } else if (waitingForTdlibParameters) {
+            tdlibParametersSubmitted.set(false)
             configureTdLib()
+        } else if (mutableAuthorizationState.value is TelegramAuthState.Error) {
+            mutableAuthorizationState.value = TelegramAuthState.WaitingForTdlibParameters
         }
     }
 
     private fun configureTdLib() {
         val p = parameters ?: return
+        if (!waitingForTdlibParameters || !tdlibParametersSubmitted.compareAndSet(false, true)) return
         val request = TdApi.SetTdlibParameters(
-            false,
-            p.databaseDirectory,
-            p.filesDirectory,
-            ByteArray(0),
-            p.useFileDatabase,
-            true,
-            p.useMessageDatabase,
-            p.useSecretChats,
-            p.apiId,
-            p.apiHash,
+            false, p.databaseDirectory, p.filesDirectory, ByteArray(0),
+            p.useFileDatabase, true, p.useMessageDatabase, p.useSecretChats,
+            p.apiId, p.apiHash,
             p.systemLanguageCode.ifBlank { Locale.getDefault().toLanguageTag() },
             p.deviceModel.ifBlank { Build.MODEL ?: "Android" },
-            Build.VERSION.RELEASE ?: "",
-            p.applicationVersion,
+            Build.VERSION.RELEASE ?: "", p.applicationVersion,
         )
         send(request) { result ->
-            if (result is TdApi.Error) {
+            if (result is TdApi.Error && waitingForTdlibParameters) {
+                tdlibParametersSubmitted.set(false)
                 mutableAuthorizationState.value = TelegramAuthState.Error(
                     "TDLib setup failed (${result.code}): ${result.message}"
                 )
             }
         }
     }
-
-
 
     override suspend fun openChat(chatId: Long, limit: Int) {
         mutableActiveChatId.value = chatId
@@ -169,42 +193,46 @@ class NativeTdLibGateway : TdLibGateway {
         requestChatHistory(chatId, 0L, limit)
     }
 
+    /** Refresh newest messages without clearing already loaded media pages. */
     suspend fun refreshActiveChat() {
         val chatId = mutableActiveChatId.value ?: return
-        mutableChatMessages.value = emptyList()
-        oldestLoadedMessageId = 0L
         mutableMessageHistoryError.value = null
-        requestChatHistory(chatId, 0L, 50)
+        requestChatHistory(chatId, 0L, 100)
     }
 
     override suspend fun loadMoreMessages(limit: Int) {
         val chatId = mutableActiveChatId.value ?: return
-        if (oldestLoadedMessageId == 0L || historyRequestInFlight) return
+        if (oldestLoadedMessageId == 0L || historyMutex.isLocked) return
         requestChatHistory(chatId, oldestLoadedMessageId, limit)
     }
 
-    private fun requestChatHistory(chatId: Long, fromMessageId: Long, limit: Int) {
-        if (historyRequestInFlight) return
-        historyRequestInFlight = true
-        mutableMessageHistoryLoading.value = true
-        mutableMessageHistoryError.value = null
-        send(TdApi.GetChatHistory(chatId, fromMessageId, 0, limit.coerceIn(1, 100), false)) { result ->
+    private suspend fun requestChatHistory(chatId: Long, fromMessageId: Long, limit: Int) {
+        historyMutex.withLock {
+            mutableMessageHistoryLoading.value = true
+            mutableMessageHistoryError.value = null
             try {
-                if (result is TdApi.Messages) {
-                    val mapped = result.messages.map { message -> toTelegramMessage(message) }
-                    val existing = mutableChatMessages.value.associateBy { it.id }
-                    val combined = (existing.values + mapped).distinctBy { it.id }
-                        .map(::restoreCachedFilePaths)
-                        .sortedByDescending { it.dateUnix }
-                    mutableChatMessages.value = combined
-                    combined.forEach { it.thumbnailFileId?.let(::downloadThumbnail) }
-                    if (mapped.isNotEmpty()) oldestLoadedMessageId = combined.minOfOrNull { it.id } ?: 0L
-                    else if (combined.isEmpty()) oldestLoadedMessageId = 0L
-                } else if (result is TdApi.Error) {
-                    mutableMessageHistoryError.value = result.message
+                suspendCancellableCoroutine<Unit> { continuation ->
+                    send(TdApi.GetChatHistory(chatId, fromMessageId, 0, limit.coerceIn(1, 100), false)) { result ->
+                        try {
+                            if (mutableActiveChatId.value == chatId && result is TdApi.Messages) {
+                                val mapped = result.messages.map(::toTelegramMessage)
+                                val existing = mutableChatMessages.value.associateBy { it.id }
+                                val combined = (existing.values + mapped).distinctBy { it.id }
+                                    .map(::restoreCachedFilePaths)
+                                    .sortedByDescending { it.dateUnix }
+                                mutableChatMessages.value = combined
+                                combined.forEach { it.thumbnailFileId?.let(::downloadThumbnail) }
+                                if (mapped.isNotEmpty()) oldestLoadedMessageId = combined.minOfOrNull { it.id } ?: 0L
+                                else if (combined.isEmpty()) oldestLoadedMessageId = 0L
+                            } else if (mutableActiveChatId.value == chatId && result is TdApi.Error) {
+                                mutableMessageHistoryError.value = result.message
+                            }
+                        } finally {
+                            if (continuation.isActive) continuation.resume(Unit)
+                        }
+                    }
                 }
             } finally {
-                historyRequestInFlight = false
                 mutableMessageHistoryLoading.value = false
             }
         }
