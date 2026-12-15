@@ -80,3 +80,11 @@ Update this file after every task/build attempt.
 ## Final scope update
 - Account switching also offers Biometric confirmation when enabled, alongside configured password/PIN/pattern.
 - Final release target: v1.9.6 / versionCode 32. Verify final commit's Actions run and artifact; do not use any intermediate v1.9.5 artifact as the final release.
+
+
+## Latest task — Settings cleanup v1.9.7 / code 33
+- Clone-only changes: Settings now has ordered card sections; Security expands/collapses to show lock and biometric controls; App updates and Telegram accounts are separate sections.
+- Legacy saved rows labelled generically as `Telegram account N` are removed from the saved account list on load; phone-number-labelled verified accounts are retained. Associated TDLib directories are intentionally not deleted.
+- New account rows are persisted only after phone submission and TDLib authorization reaches Ready; the submitted phone number is used as the account label.
+- Source commit: `982dcff40a111c5870e73983a85caabe6adc0deb`; version commit: `ff068fb4f8b2a44ebfc3825eea66e06371b16891`; version 1.9.7 / code 33.
+- CI and physical-device verification pending. Verify exact Actions run, signing fingerprint, APK artifact, and in-place update safety. Do not uninstall or clear app data.
