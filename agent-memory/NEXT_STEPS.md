@@ -51,3 +51,10 @@ Update this file after every task/build attempt.
 - Settings now shows one `＋ Add Telegram account` button only. It directly creates/selects a new account and opens the existing phone-number authentication flow; user verifies phone number and OTP, plus 2-step password if Telegram requests it.
 - No intermediate dialog and no separate Open selected account button. Existing account cards remain for switching to accounts already added.
 - Version 1.9.3 / code 29. CI and physical-device verification pending.
+
+
+## Latest fix — phone verification before new account is committed
+- Add Telegram account now stages a temporary account ID and switches straight to Telegram phone login screen. It does NOT add the new row to Settings immediately.
+- Only after TDLib auth reaches Ready (phone/OTP and any requested 2-step password complete) is the new account added to saved account list.
+- Version 1.9.4 / code 30. Build and physical-device tests pending.
+- Test cancel/error path to ensure no phantom account row; test successful auth to ensure new account becomes visible/active and existing accounts remain intact.
