@@ -92,3 +92,11 @@
 - Device tests still required: local case-insensitive search, public partial-name search, @username/t.me lookup, Join/Open behavior, channel media browsing, and data/session persistence.
 - Agent memory folder created: `agent-memory/` with README, operating rules, project history, append-only update ledger and next steps. Root `AGENTS.md` now requires every agent to read/update these records.
 - Stable branch remains untouched. All documentation changes are Clone-only.
+
+
+## 2026-12-15 — Combine account actions in Settings
+- User requested reducing the two bottom account buttons (Add Telegram account and Connect/Open selected account) to one visible button.
+- Change on Clone: replaced the two visible buttons with one `Manage / Add Telegram account` button. Tapping it opens an account-actions dialog with `Add account` and `Open selected account`; existing account cards remain available for selecting/switching accounts. Existing account-specific Telegram sessions, folders and favourites data paths were not intentionally changed.
+- Source commit: `7bcc3e6745d39fff15a0f6b3432311de55d79620`.
+- Version: 1.9.2 / versionCode 28; version commit: `cf735c74c6c9e15a96d3d90b46de07a413a23c89`.
+- Build/device validation: pending GitHub Actions and user test. Stable branch remains untouched.
