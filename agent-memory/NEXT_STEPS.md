@@ -45,3 +45,9 @@ Update this file after every task/build attempt.
 - User reports the app's in-app updater can now download and apply updates successfully. Preserve and regression-test this path.
 - Settings account-action consolidation is built; verify on device that the single button opens the dialog, Add account works, Open selected account works, and existing account switching remains intact.
 - Enforce strict UI-only scope for future design tasks: only requested UI elements; no unrelated logic or screens. Ask before any necessary non-UI expansion.
+
+
+## Latest correction — Add Telegram account flow
+- Settings now shows one `＋ Add Telegram account` button only. It directly creates/selects a new account and opens the existing phone-number authentication flow; user verifies phone number and OTP, plus 2-step password if Telegram requests it.
+- No intermediate dialog and no separate Open selected account button. Existing account cards remain for switching to accounts already added.
+- Version 1.9.3 / code 29. CI and physical-device verification pending.
