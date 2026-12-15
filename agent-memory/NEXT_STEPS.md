@@ -88,3 +88,13 @@ Update this file after every task/build attempt.
 - New account rows are persisted only after phone submission and TDLib authorization reaches Ready; the submitted phone number is used as the account label.
 - Source commit: `982dcff40a111c5870e73983a85caabe6adc0deb`; version commit: `ff068fb4f8b2a44ebfc3825eea66e06371b16891`; version 1.9.7 / code 33.
 - CI and physical-device verification pending. Verify exact Actions run, signing fingerprint, APK artifact, and in-place update safety. Do not uninstall or clear app data.
+
+
+## Latest task — security relock, long-video streaming and account-scoped search v1.9.8 / code 34
+- Clone commits: `12221b88b16c662e196399b8a04c344ed1b24af9`, `6260d34b77a312c87563a296c80343eae04e5210`, `e3f8cccf57c6316ace7a241ec842128f5e6e3284`, `de55fca0692ac6b4b26a98fab9d1904d457f3938`, `c4cd141213fe5a221def8225b6dc97a88504a741`, version commit `9747bf7091e99198509565d307fb4803dbdd5d85`.
+- Version 1.9.8 / code 34.
+- Biometric-first prompt auto-runs at launch/return, app relocks on ON_STOP; PIN/password fallback remains. Account switch biometric-first.
+- Search now normalizes case and resolves bare usernames, @usernames and t.me links on active account gateway.
+- Streaming accepts TDLib cached ranges that cover requested byte intervals; uses priority 1, 120s HTTP read timeout and player retry UI.
+- CI pending; verify signing identity and artifact before release. Device test remains required.
+- Regression tests: biometric on fresh launch and Recents return; fallback PIN/password; switch both accounts; search case variants and bare usernames on each account; play/seek long video; check photos/docs/folders/favourites/update flow unaffected.
