@@ -70,3 +70,18 @@
 - After the user configures durable signing secrets, restore that keystore for every build and verify the resulting APK certificate fingerprint equals the pinned value before uploading or publishing it.
 - Never tell the user to uninstall the currently installed app to work around a signature mismatch; protect app-private Telegram session, password, account, folder and favourite data.
 - If the required private key cannot be recovered from the currently active signing store/cache, stop and explain that a compatible in-place APK cannot be produced from the certificate alone. Do not silently switch signing identities.
+
+
+## 7. Mandatory persistent agent memory (all agents)
+- Before any work, read `agent-memory/README.md`, `OPERATING_RULES.md`, `PROJECT_HISTORY.md`, `UPDATE_LEDGER.md`, and `NEXT_STEPS.md` in addition to this root file.
+- These files are the cross-agent handoff record. Do not rely only on chat history or assumptions.
+- After EVERY implementation, test, build or release attempt, record the outcome in `agent-memory/UPDATE_LEDGER.md`, including failures and exact causes. Update `agent-memory/NEXT_STEPS.md` and root `CLONE_UPDATE_LOG.md` when status changes.
+- Distinguish CI-VERIFIED, SOURCE-VERIFIED, USER-REPORTED, DEVICE-VERIFIED, NOT TESTED and BLOCKED. Never turn a user report into verified test evidence.
+- Keep the ledger append-only; do not erase failed attempts or rewrite history to hide a failure. Never store passwords, tokens, OTPs, keystores or private key material.
+
+## 8. Signing identity clarification — current Clone line
+- Historical records below mention the earlier certificate `3b3b1794e36537ca0a5eb16519c357408f5bd2174965dd8e0543ec12e07dc0d5`. A user-authorized signing identity rotation was subsequently recorded on 2026-12-14.
+- The latest CI-verified Clone APK (Build #217, run ID `49439356314`) was signed with and verified against `9fb67ba382f3b6b1db939d632ef148d6cd3e2bace5c5c24094a09f6ff678f388`.
+- Treat the 9fb fingerprint as the latest CI signing identity, but do not assume it matches the APK currently installed on the user's physical device unless independently verified. Before future signing changes, compare the actual installed certificate and stop if uncertain.
+- The user's current requirement is in-place updating without uninstalling and without losing app data. Never suggest uninstalling/clearing data as a routine workaround. APK extraction location/folder does not determine update compatibility.
+- For every new APK, preserve the installed app's signing certificate, package ID and data paths; increment versionCode; verify APK certificate before release.
