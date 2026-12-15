@@ -58,3 +58,12 @@ Update this file after every task/build attempt.
 - Only after TDLib auth reaches Ready (phone/OTP and any requested 2-step password complete) is the new account added to saved account list.
 - Version 1.9.4 / code 30. Build and physical-device tests pending.
 - Test cancel/error path to ensure no phantom account row; test successful auth to ensure new account becomes visible/active and existing accounts remain intact.
+
+
+## Build #243 — latest build link and artifact
+- Version 1.9.4 / code 30, Clone commit `b19c13b4c217c45bf4e6f2db47cc859a5b158b4b`.
+- Build #243 succeeded: https://github.com/offtamil3-max/Telegram-Media-Gallery/actions/runs/49448207805
+- Artifact ZIP: https://api.github.com/repos/offtamil3-max/Telegram-Media-Gallery/actions/artifacts/16837665241/zip (artifact expires 2027-03-15).
+- Included: Add Telegram account now goes directly to phone login; account is saved/listed only after successful Telegram authorization.
+- Device test remains required: Add -> phone number -> OTP -> optional 2-step password -> new account appears Active only after successful auth.
+- In every future APK/build response, include version, exact changes, run link, and artifact link.
