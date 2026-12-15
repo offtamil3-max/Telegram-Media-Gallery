@@ -61,3 +61,13 @@ Append-only operational history. Newest entries go at the bottom. Never delete f
 - Tests/CI: pending. Device behavior: NOT TESTED.
 - Risks: validate Compose compilation, dialog actions, account switching confirmation/password, add-account persistence and opening selected account.
 - Next: run/inspect GitHub Actions; record success or exact failure.
+
+
+## 2026-12-15 — Build #226 success and in-app updater report / UI scope policy
+- Account action consolidation version 1.9.2 / versionCode 28 was built from Clone commit `cf735c74c6c9e15a96d3d90b46de07a413a23c89`.
+- GitHub Actions Build #226 run ID `49442795078`; job ID `152196222892`; job conclusion SUCCESS. Run URL: https://github.com/offtamil3-max/Telegram-Media-Gallery/actions/runs/49442795078
+- Build steps verified TDLib runtime, restored permanent signing key, verified signing identity, built APK, verified APK/checksum, uploaded artifact and published Clone update release.
+- Artifact `telegram-media-gallery-debug`, ID `16835425130`, size 31,332,325 bytes, expires 2027-03-15; digest `sha256:1d64b4430164f71ccf762b0026385ba1f495897fd90e97a83fd045df6a2a7071`.
+- User reports the in-app updater now downloads and applies updates successfully. Status USER-REPORTED / user-tested; preserve this behavior.
+- User requested a strict UI-only boundary for future design changes, including work done through skills/connectors: change only what the user explicitly requests; do not touch unrelated UI or non-UI logic. Root `AGENTS.md` and `agent-memory/OPERATING_RULES.md` now contain this rule.
+- UI change itself has not yet been confirmed by user on device.
