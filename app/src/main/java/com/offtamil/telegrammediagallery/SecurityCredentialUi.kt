@@ -92,6 +92,7 @@ internal fun SetCredentialDialog(
     var first by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
     var stage by remember { mutableStateOf(0) }
+    var pinLength by remember { mutableStateOf(6) }
     var error by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -109,7 +110,7 @@ internal fun SetCredentialDialog(
                         Text("Choose a 4, 6 or 8 digit PIN.")
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf(4, 6, 8).forEach { length ->
-                                TextButton(onClick = { first = ""; confirm = ""; error = "Enter exactly $length digits." }) { Text("$length digits") }
+                                TextButton(onClick = { pinLength = length; first = ""; confirm = ""; error = "" }) { Text("$length digits") }
                             }
                         }
                     }
@@ -123,12 +124,12 @@ internal fun SetCredentialDialog(
             TextButton(onClick = {
                 if (stage == 0) {
                     val valid = when (type) {
-                        AppPasswordStore.TYPE_PIN -> first.length in listOf(4, 6, 8)
+                        AppPasswordStore.TYPE_PIN -> first.length == pinLength
                         AppPasswordStore.TYPE_PATTERN -> first.length >= 4 && first.toSet().size == first.length
                         else -> first.length >= 8
                     }
                     if (!valid) error = when (type) {
-                        AppPasswordStore.TYPE_PIN -> "PIN must contain exactly 4, 6 or 8 digits."
+                        AppPasswordStore.TYPE_PIN -> "PIN must contain exactly $pinLength digits."
                         AppPasswordStore.TYPE_PATTERN -> "Pattern must connect at least 4 different dots."
                         else -> "Password must be at least 8 characters."
                     } else { stage = 1; error = "" }
