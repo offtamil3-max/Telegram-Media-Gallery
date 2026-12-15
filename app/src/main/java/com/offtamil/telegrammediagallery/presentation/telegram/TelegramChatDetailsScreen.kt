@@ -44,6 +44,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
@@ -195,12 +197,25 @@ import kotlinx.coroutines.launch
   // Do not force every Telegram file to video/mp4. Let Media3 sniff the container
   // so Matroska/MKV, WebM and other supported extractor formats can be detected.
   val item=MediaItem.Builder().setUri(Uri.parse(server.url)).build()
-  val httpFactory=DefaultHttpDataSource.Factory().setConnectTimeoutMs(15000).setReadTimeoutMs(30000).setAllowCrossProtocolRedirects(false)
+  val httpFactory=DefaultHttpDataSource.Factory().setConnectTimeoutMs(15000).setReadTimeoutMs(120000).setAllowCrossProtocolRedirects(false)
   val extractors=DefaultExtractorsFactory()
   setMediaSource(ProgressiveMediaSource.Factory(httpFactory,extractors).createMediaSource(item))
   playWhenReady=false
   prepare()
  }}
+ var playerError by remember(m.id) { mutableStateOf<String?>(null) }
+ DisposableEffect(player) {
+  val listener=object:Player.Listener {
+   override fun onPlayerError(error:PlaybackException) {
+    playerError=error.message ?: "This video could not be streamed. Please retry."
+   }
+   override fun onPlaybackStateChanged(playbackState:Int) {
+    if(playbackState==Player.STATE_READY) playerError=null
+   }
+  }
+  player.addListener(listener)
+  onDispose { player.removeListener(listener) }
+ }
  // Start in fill-screen mode so landscape videos cover the display; users can switch back to Fit.
  var resizeMode by remember(m.id){mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_ZOOM)}
  var speedMenu by remember(m.id){mutableStateOf(false)}
@@ -261,6 +276,12 @@ import kotlinx.coroutines.launch
    },
    modifier=Modifier.fillMaxSize()
   )
+  if(playerError!=null) {
+   Column(Modifier.align(Alignment.Center).padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)) {
+    Text(playerError!!,color=Color.White)
+    Button(onClick={playerError=null;player.seekTo(0);player.prepare();player.play()}) { Text("Retry video") }
+   }
+  }
   Row(Modifier.align(Alignment.TopStart).padding(8.dp),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically){
    TextButton(onClick={
     TrackSelectionDialogBuilder(context,"Audio track",player,C.TRACK_TYPE_AUDIO)
