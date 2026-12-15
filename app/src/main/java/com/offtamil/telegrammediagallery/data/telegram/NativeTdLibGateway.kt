@@ -501,9 +501,18 @@ class NativeTdLibGateway : TdLibGateway {
     }
 
     /** Pin or unpin a chat in Telegram's main chat list. */
-    fun setChatPinned(chatId: Long, pinned: Boolean) {
-        if (mutableAuthorizationState.value != TelegramAuthState.Ready) return
-        send(TdApi.ToggleChatIsPinned(TdApi.ChatListMain(), chatId, pinned))
+    fun setChatPinned(chatId: Long, pinned: Boolean, onResult: (Boolean, String?) -> Unit = { _, _ -> }) {
+        if (mutableAuthorizationState.value != TelegramAuthState.Ready) {
+            onResult(false, "Telegram is not connected.")
+            return
+        }
+        send(TdApi.ToggleChatIsPinned(TdApi.ChatListMain(), chatId, pinned)) { result ->
+            when (result) {
+                is TdApi.Ok -> onResult(true, null)
+                is TdApi.Error -> onResult(false, result.message)
+                else -> onResult(false, "Telegram did not confirm the pin change.")
+            }
+        }
     }
 
     override suspend fun loadMoreChats(limit: Int) {
