@@ -31,3 +31,10 @@ Update this file after every task/build attempt.
 - Do not claim device tests passed based only on GitHub Actions.
 - Do not remove existing features to get a green build.
 - Do not commit secrets or private signing material.
+
+
+## Latest task — account actions UI
+- Clone now has one visible `Manage / Add Telegram account` button; dialog offers Add account and Open selected account. Existing account cards still handle account selection.
+- Version 1.9.2 / code 28.
+- Pending: CI build and on-device validation of dialog actions, account persistence, account switching/password confirmation and selected-account opening.
+- Do not uninstall for update; preserve signing identity and user data.
