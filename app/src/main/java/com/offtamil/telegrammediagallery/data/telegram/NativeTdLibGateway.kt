@@ -442,7 +442,7 @@ class NativeTdLibGateway : TdLibGateway {
             .trim()
         val isUsernameLookup = query.startsWith("@") || query.contains("t.me/")
 
-        send(TdApi.SearchPublicChats(if (isUsernameLookup) username else query.removePrefix("@"))) { result ->
+        send(TdApi.SearchPublicChats(if (isUsernameLookup) username else query.removePrefix("@"), null)) { result ->
             if (publicSearchQuery != query || result !is TdApi.Chats) return@send
             result.chatIds.forEach { id ->
                 send(TdApi.GetChat(id)) { chatResult ->
