@@ -141,3 +141,9 @@
 - Account switching uses the selected credential type too.
 - Chat pin/unpin keeps existing More menu and long-press menu; TDLib result is now checked and success/error feedback is shown. Existing pinned sorting and 10-chat cap retained.
 - Version 1.9.5 / code 31. CI and device validation pending. Stable branch untouched.
+
+
+## 2026-12-15 — Final security release target v1.9.6 / code 32
+- Added biometric confirmation option to account switching as well as app unlock. Commit `0eba5d3149aca7ce873d7a4eddbaff9b57580a4a`.
+- Final version metadata: 1.9.6 / versionCode 32, commit `35dbef0170f3556831e82dcddc403639a548a7ab`. This supersedes intermediate v1.9.5/code31 metadata; do not distribute code31 as the final scope.
+- Final build status pending; verify the exact code32 run and artifact before sharing.
