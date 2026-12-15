@@ -120,7 +120,6 @@ class MainActivity : ComponentActivity() {
  var switchPassword by remember { mutableStateOf("") }
  var switchError by remember { mutableStateOf("") }
  var showSetPassword by remember { mutableStateOf(false) }
- var showAccountActions by remember { mutableStateOf(false) }
  var newPassword by remember { mutableStateOf("") }
  var confirmPassword by remember { mutableStateOf("") }
  var passwordMessage by remember { mutableStateOf("") }
@@ -183,7 +182,7 @@ class MainActivity : ComponentActivity() {
      activeId=id
      chat=null
     },
-    onConnect={tab=0;chat=null},onSetPassword={showSetPassword=true},onShowAccountActions={showAccountActions=true},
+    onConnect={tab=0;chat=null},onSetPassword={showSetPassword=true},
     modifier=Modifier.padding(padding))
    tab==1 -> key(activeId,revision) { TelegramFoldersScreen(store=folders,gateway=gateway,modifier=Modifier.padding(padding),onCreateFolder={folderDialog=true},onShare={media->scope.launch{shareSavedMedia(context,gateway,media,true)}},onOpenFile={media->scope.launch{shareSavedMedia(context,gateway,media,false)}}) }
    auth==TelegramAuthState.Ready && chat!=null -> TelegramChatDetailsScreen(
@@ -240,13 +239,6 @@ class MainActivity : ComponentActivity() {
   OutlinedTextField(value=switchPassword,onValueChange={switchPassword=it;switchError=""},label={Text("Password")},singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password))
   if(switchError.isNotBlank()) Text(switchError,color=MaterialTheme.colorScheme.error)
  }},confirmButton={TextButton(onClick={val p=context.getSharedPreferences("app_security",Context.MODE_PRIVATE);if(AppPasswordStore.verify(p,switchPassword)){activeId=switchTarget!!;chat=null;switchTarget=null;switchPassword=""}else switchError="Incorrect password"}){Text("Verify & Switch")}},dismissButton={TextButton(onClick={switchTarget=null;switchPassword="";switchError=""}){Text("Cancel")}})
- if(showAccountActions) AlertDialog(
-  onDismissRequest={showAccountActions=false},
-  title={Text("Telegram accounts")},
-  text={Text("Choose whether to add another Telegram account or open the currently selected account.")},
-  confirmButton={TextButton(onClick={showAccountActions=false;val id=UUID.randomUUID().toString();accounts.add(TelegramAccountEntry(id,"Telegram account ${accounts.size+1}"));persistAccounts();activeId=id;chat=null}){Text("＋ Add account")}},
-  dismissButton={TextButton(onClick={showAccountActions=false;tab=0;chat=null}){Text("Open selected account")}}
- )
  if(showSetPassword) AlertDialog(onDismissRequest={showSetPassword=false;newPassword="";confirmPassword=""},title={Text("Set Password")},text={Column {
   OutlinedTextField(value=newPassword,onValueChange={newPassword=it;passwordMessage=""},label={Text("New password")},singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password))
   OutlinedTextField(value=confirmPassword,onValueChange={confirmPassword=it;passwordMessage=""},label={Text("Confirm password")},singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password))
@@ -255,7 +247,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable private fun AccountSettingsScreen(
- accounts:List<TelegramAccountEntry>,activeId:String,onSelect:(String)->Unit,onAdd:()->Unit,onConnect:()->Unit,onSetPassword:()->Unit,onShowAccountActions:()->Unit,modifier:Modifier=Modifier
+ accounts:List<TelegramAccountEntry>,activeId:String,onSelect:(String)->Unit,onAdd:()->Unit,onConnect:()->Unit,onSetPassword:()->Unit,modifier:Modifier=Modifier
 ){
  Column(modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
   Text("Settings",style=MaterialTheme.typography.headlineMedium)
@@ -275,7 +267,7 @@ class MainActivity : ComponentActivity() {
     }
    }
   }
-  Button(onClick=onShowAccountActions,modifier=Modifier.fillMaxWidth()){Text("Manage / Add Telegram account") }
+  Button(onClick=onAdd,modifier=Modifier.fillMaxWidth()){Text("＋ Add Telegram account") }
  }
 }
 
