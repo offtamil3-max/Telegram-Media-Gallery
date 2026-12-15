@@ -48,3 +48,7 @@
 
 ## In-app update confirmation
 - User reports the app's own in-app updater now downloads and applies updates successfully. Status: USER-REPORTED / user-tested, not independently reproduced by CI. Preserve this working flow; do not replace it or regress it during unrelated work.
+
+
+## Required APK/build response to the user
+For every APK/build/update request, always include all available items: (1) versionName and versionCode, (2) exact changes included, (3) GitHub Actions build/run URL so the user can inspect status, and (4) artifact/download URL if successfully uploaded and still available. The run link is mandatory even while running or after failure. Clearly label queued/in progress, failed, or succeeded. Do not claim ready until artifact and signature checks are confirmed. Never guess links or version data; verify them from the exact commit/run.
