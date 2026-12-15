@@ -156,3 +156,12 @@
 - New account persistence now requires a submitted phone number and TDLib authorization Ready; the phone number is retained as the account label.
 - Clone source commits: `982dcff40a111c5870e73983a85caabe6adc0deb`, `ff068fb4f8b2a44ebfc3825eea66e06371b16891`.
 - CI and device validation pending.
+
+
+## 2026-12-15 — Security relock, long-video streaming and per-account global search
+- Target version 1.9.8 / versionCode 34 on Clone.
+- App-lock behavior: biometric prompt automatically appears first at app launch and after returning from background/Recents; app relocks when Activity stops. PIN/password fallback is shown after biometric cancellation/failure. Account switching requests biometric first and retains credential fallback.
+- Global search: case-normalized title search and exact bare/@/t.me username lookup run through each active account's own TDLib gateway.
+- Long video: TDLib byte-range validation accepts any downloaded prefix covering the requested range; range download priority raised; Media3 HTTP read timeout is 120 seconds; playback errors show a retry option.
+- Commits: `12221b88b16c662e196399b8a04c344ed1b24af9`, `6260d34b77a312c87563a296c80343eae04e5210`, `e3f8cccf57c6316ace7a241ec842128f5e6e3284`, `de55fca0692ac6b4b26a98fab9d1904d457f3938`, `c4cd141213fe5a221def8225b6dc97a88504a741`, `9747bf7091e99198509565d307fb4803dbdd5d85`.
+- CI and physical-device tests pending.
