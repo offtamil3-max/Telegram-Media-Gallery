@@ -64,21 +64,57 @@ class MainActivity : FragmentActivity() {
 
 @Composable private fun AppPasswordGate() {
  val context=LocalContext.current
+ val lifecycleOwner=androidx.lifecycle.compose.LocalLifecycleOwner.current
  val prefs=remember { context.getSharedPreferences("app_security",Context.MODE_PRIVATE) }
- var unlocked by remember { mutableStateOf(!AppPasswordStore.isConfigured(prefs)) }
- var credential by remember { mutableStateOf("") }
- var error by remember { mutableStateOf("") }
- val type=AppPasswordStore.credentialType(prefs)
+ val configured=AppPasswordStore.isConfigured(prefs)
  val biometricEnabled=prefs.getBoolean(AppPasswordStore.BIOMETRIC_ENABLED,false)
  val biometricAvailable=BiometricManager.from(context).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK)==BiometricManager.BIOMETRIC_SUCCESS
+ var unlocked by remember { mutableStateOf(!configured) }
+ var credential by remember { mutableStateOf("") }
+ var error by remember { mutableStateOf("") }
+ var manualFallback by rememberSaveable { mutableStateOf(false) }
+ var promptActive by remember { mutableStateOf(false) }
+ val type=AppPasswordStore.credentialType(prefs)
+
+ LaunchedEffect(unlocked,biometricEnabled,biometricAvailable,manualFallback) {
+  if(configured && !unlocked && biometricEnabled && biometricAvailable && !manualFallback && !promptActive) {
+   promptActive=true
+   showBiometricPrompt(context,"Unlock Telegram Media Gallery",{
+    promptActive=false;unlocked=true;credential="";error=""
+   },{
+    promptActive=false;manualFallback=true;error=it
+   })
+  }
+ }
+ DisposableEffect(lifecycleOwner,configured,promptActive) {
+  val observer=androidx.lifecycle.LifecycleEventObserver { _,event ->
+   when(event) {
+    androidx.lifecycle.Lifecycle.Event.ON_STOP -> {
+     if(configured && !promptActive) {
+      unlocked=false
+      credential=""
+      error=""
+      manualFallback=false
+     }
+    }
+    else -> Unit
+   }
+  }
+  lifecycleOwner.lifecycle.addObserver(observer)
+  onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+ }
  if (!unlocked) {
   Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.Center) {
    Text("Unlock Telegram Media Gallery",style=MaterialTheme.typography.headlineMedium)
-   CredentialEntry(type,credential,{credential=it;error=""}, "Password")
-   if(error.isNotBlank()) Text(error,color=MaterialTheme.colorScheme.error)
-   Button(onClick={if(AppPasswordStore.verify(prefs,credential)){unlocked=true;credential=""}else error="Incorrect credential"},modifier=Modifier.fillMaxWidth(),enabled=credential.isNotBlank()){Text("Unlock")}
-   if(biometricEnabled && biometricAvailable) {
-    OutlinedButton(onClick={showBiometricPrompt(context,"Unlock Telegram Media Gallery",{unlocked=true;credential="";error=""},{error=it})},modifier=Modifier.fillMaxWidth()) { Text("Use fingerprint / face unlock") }
+   if(biometricEnabled && biometricAvailable && !manualFallback) {
+    Text("Confirm with fingerprint or supported face unlock.",style=MaterialTheme.typography.bodyMedium)
+    if(error.isNotBlank()) Text(error,color=MaterialTheme.colorScheme.error)
+    OutlinedButton(onClick={manualFallback=true;error=""},modifier=Modifier.fillMaxWidth()) { Text("Use PIN / Password") }
+   } else {
+    CredentialEntry(type,credential,{credential=it;error=""}, "Password")
+    if(error.isNotBlank()) Text(error,color=MaterialTheme.colorScheme.error)
+    Button(onClick={if(AppPasswordStore.verify(prefs,credential)){unlocked=true;credential="";error="";manualFallback=false}else error="Incorrect credential"},modifier=Modifier.fillMaxWidth(),enabled=credential.isNotBlank()){Text("Unlock")}
+    if(biometricEnabled && biometricAvailable) TextButton(onClick={manualFallback=false;error=""}) { Text("Try fingerprint again") }
    }
   }
  } else TelegramMediaGalleryApp()
