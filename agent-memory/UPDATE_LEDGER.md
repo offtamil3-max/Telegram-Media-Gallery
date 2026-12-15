@@ -71,3 +71,13 @@ Append-only operational history. Newest entries go at the bottom. Never delete f
 - User reports the in-app updater now downloads and applies updates successfully. Status USER-REPORTED / user-tested; preserve this behavior.
 - User requested a strict UI-only boundary for future design changes, including work done through skills/connectors: change only what the user explicitly requests; do not touch unrelated UI or non-UI logic. Root `AGENTS.md` and `agent-memory/OPERATING_RULES.md` now contain this rule.
 - UI change itself has not yet been confirmed by user on device.
+
+
+## 2026-12-15 — Account-add flow corrected after screenshot/user clarification
+- Branch: `clone/stable-1.8.3`.
+- User clarified that the previous dialog with two choices was not wanted. Desired UX: one `＋ Add Telegram account` button only; tapping it starts a fresh account's phone-number login/OTP flow directly. No `Open selected account` action/button and no intermediate dialog. Existing account cards remain for switching among already-added accounts.
+- UI source commit: `25fdcdf08195ab0d26f97bfdb234e6e06fd94c23`; removed dialog state/rendering and wired the single button directly to the existing `onAdd` callback.
+- Existing callback creates a new account ID, persists the account list, makes it active and clears selected chat; the existing authentication screen is then shown for that account. Phone number and OTP verification proceed through the existing Telegram auth flow.
+- Version bumped to 1.9.3 / code 29, commit `397a31c564e11d59ed619fb8a6bf9bbc17450745`.
+- CI/device validation: PENDING / NOT TESTED.
+- Scope: Settings account-action UI and version metadata only; no TDLib/auth/session/database logic intentionally changed. Stable branch untouched.
