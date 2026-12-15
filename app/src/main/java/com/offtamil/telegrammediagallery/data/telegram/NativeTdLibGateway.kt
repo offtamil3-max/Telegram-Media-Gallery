@@ -442,7 +442,7 @@ class NativeTdLibGateway : TdLibGateway {
             .trim()
         val isUsernameLookup = query.startsWith("@") || query.contains("t.me/")
 
-        send(TdApi.SearchPublicChats(query.removePrefix("@"))) { result ->
+        send(TdApi.SearchPublicChats(if (isUsernameLookup) username else query.removePrefix("@"))) { result ->
             if (publicSearchQuery != query || result !is TdApi.Chats) return@send
             result.chatIds.forEach { id ->
                 send(TdApi.GetChat(id)) { chatResult ->
@@ -484,10 +484,7 @@ class NativeTdLibGateway : TdLibGateway {
             isMember = chat.positions.isNotEmpty(),
         )
         val current = mutablePublicSearchResults.value.filterNot { it.id == item.id }
-        mutablePublicSearchResults.value = (current + item)
-            .filter { it.title.contains(query.removePrefix("@"), ignoreCase = true) ||
-                query.removePrefix("@").let { q -> q.isNotBlank() && item.title.isNotBlank() } }
-            .take(30)
+        mutablePublicSearchResults.value = (current + item).take(30)
     }
 
     /** Join a discovered public channel; only publish it as joined after TDLib confirms. */
