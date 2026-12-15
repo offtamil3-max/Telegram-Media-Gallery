@@ -95,3 +95,11 @@ The user wants a Telegram-connected media manager/player with a file-manager-lik
 ## 2026-12-15 — Staged account creation until Telegram authorization
 - Follow-up clarification: after Add Telegram account, phone entry must be the first screen; account 2 must not appear as Active before phone/OTP verification.
 - Implementation stages the new account ID and navigates to Telegram auth. The persisted account list is updated only after TDLib reports authorization Ready. Existing account session and storage paths remain unchanged.
+
+
+## 2026-12-15 — App security lock choices and chat pin feedback
+- Added selectable app lock types: full password, 4/6/8-digit PIN, and 3x3 pattern (minimum four unique dots), stored as salted PBKDF2 hashes with credential-type metadata. Existing stored password hashes remain readable as legacy password type.
+- Added AndroidX BiometricPrompt integration for fingerprint and supported face biometrics using BIOMETRIC_WEAK, with device-credential fallback and manual app-lock fallback. Hardware/OEM support must be verified on device; Android only exposes biometrics allowed by its BiometricPrompt class.
+- Account-switch confirmation now accepts the configured password/PIN/pattern type.
+- Chat list already exposed Pin/Unpin from overflow and long-press menus. TDLib pin result handling now reports success/failure to the UI while retaining existing pinned ordering and 10-item client cap.
+- Version 1.9.5 / versionCode 31. Build and device testing pending.
