@@ -90,3 +90,8 @@ The user wants a Telegram-connected media manager/player with a file-manager-lik
 - The earlier combined `Manage / Add Telegram account` button and dialog with Add/Open options did not match the user's intent.
 - Correct requirement: only one visible `＋ Add Telegram account` button. Tapping it immediately creates/selects a new account and presents the phone-number login/OTP verification flow. Do not show an intermediate choice dialog or an Open selected account button.
 - Keep existing account cards for switching existing accounts. Existing per-account TDLib session/data paths remain unchanged.
+
+
+## 2026-12-15 — Staged account creation until Telegram authorization
+- Follow-up clarification: after Add Telegram account, phone entry must be the first screen; account 2 must not appear as Active before phone/OTP verification.
+- Implementation stages the new account ID and navigates to Telegram auth. The persisted account list is updated only after TDLib reports authorization Ready. Existing account session and storage paths remain unchanged.
