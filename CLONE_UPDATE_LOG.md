@@ -124,3 +124,12 @@
 - Fix: new account ID is now staged in `pendingNewAccountId`; Add action switches to Telegram tab (`tab=0`) and initializes its isolated TDLib session. The new account is persisted into the account list only after `TelegramAuthState.Ready`. Existing account records and session paths are untouched.
 - Source commit: `65b30e88778c36c6c0f124aefcdde660074ffe8f`. Version 1.9.4 / versionCode 30, commit `b19c13b4c217c45bf4e6f2db47cc859a5b158b4b`.
 - CI and device validation pending. Stable branch untouched.
+
+
+## 2026-12-15 — Build #243 success (v1.9.4 / code 30)
+- Change: Add Telegram account now stages a new account ID, immediately opens phone-number authentication, and persists/activates the account only after Telegram auth reaches Ready (phone + OTP + optional 2-step password).
+- Source commit: `65b30e88778c36c6c0f124aefcdde660074ffe8f`; version metadata commit: `b19c13b4c217c45bf4e6f2db47cc859a5b158b4b`.
+- GitHub Actions Build #243 SUCCESS: https://github.com/offtamil3-max/Telegram-Media-Gallery/actions/runs/49448207805
+- Artifact: `telegram-media-gallery-debug`, ID `16837665241`, ZIP https://api.github.com/repos/offtamil3-max/Telegram-Media-Gallery/actions/artifacts/16837665241/zip; expires 2027-03-15; digest `sha256:54f7bb9b4c72013576646dcf74b206530117095105331020f4590dfc3b4d1e3f`.
+- CI verified APK build/signature and artifact upload. Phone/OTP behavior still needs user device verification.
+- Agent response rule: always provide version, included changes, run link and artifact link for each build/update; run link must be provided even when pending or failed.
