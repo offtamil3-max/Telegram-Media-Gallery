@@ -79,3 +79,16 @@
 - Version: 1.9.1 / versionCode 27.
 - Source commit and CI/device validation: pending.
 - Stable branch remains read-only; changes are Clone-only.
+
+
+## 2026-12-15 — Build #217 success and persistent agent memory
+- Latest Clone source commit built: `0e14a3b7d4b24634716c291b973ea032807ca85f`.
+- GitHub Actions Build #217 / run ID `49439356314` succeeded. Job `debug-apk` ID `152184487303` completed successfully.
+- CI verified permanent signing fingerprint `9fb67ba382f3b6b1db939d632ef148d6cd3e2bace5c5c24094a09f6ff678f388`, Gradle APK build and final APK signature. Artifact `telegram-media-gallery-debug`, ID `16832727636`, digest `sha256:54f214cfcaf8712f52034fd9b9c454dcfbd6028dbb3e2847bdea945f8ff8e6d9`, expires 2027-03-15.
+- Build URL: https://github.com/offtamil3-max/Telegram-Media-Gallery/actions/runs/49439356314
+- The earlier CI failures #214, #215 and #216 were Kotlin compile failures due to the TDLib `SearchPublicChats` constructor requiring a second argument. Commit `0e14a3b7d4b24634716c291b973ea032807ca85f` added the nullable type-filter argument; #217 passed.
+- User reports a recent update installed without uninstall and existing data remained. Status: USER-REPORTED; exact device APK/signing certificate and Build #217 data-preservation test are not independently confirmed.
+- Version expected: 1.9.1 / versionCode 27; verify current source metadata before distribution.
+- Device tests still required: local case-insensitive search, public partial-name search, @username/t.me lookup, Join/Open behavior, channel media browsing, and data/session persistence.
+- Agent memory folder created: `agent-memory/` with README, operating rules, project history, append-only update ledger and next steps. Root `AGENTS.md` now requires every agent to read/update these records.
+- Stable branch remains untouched. All documentation changes are Clone-only.
