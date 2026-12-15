@@ -21,6 +21,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Send
@@ -108,8 +110,18 @@ private fun showBiometricPrompt(context: Context, title: String, onSuccess: () -
  val accounts= remember {
   mutableStateListOf<TelegramAccountEntry>().apply {
    val saved=runCatching{JSONArray(accountPrefs.getString("accounts","[]"))}.getOrDefault(JSONArray())
-   for(i in 0 until saved.length()) runCatching { saved.getJSONObject(i).let{add(TelegramAccountEntry(it.getString("id"),it.getString("label")))} }
+   for(i in 0 until saved.length()) runCatching {
+    saved.getJSONObject(i).let { item ->
+     val entry = TelegramAccountEntry(item.getString("id"), item.getString("label"))
+     // Legacy placeholder rows were created before phone/OTP authorization completed.
+     // Keep real phone-number labels; discard generic unverified account placeholders.
+     if (!entry.label.matches(Regex("(?i)^Telegram\\s+account\\s+\\d+$"))) add(entry)
+    }
+   }
    if(isEmpty()) add(TelegramAccountEntry("primary","Telegram account 1"))
+   val cleaned = JSONArray()
+   forEach { cleaned.put(JSONObject().put("id",it.id).put("label",it.label)) }
+   if (cleaned.toString() != saved.toString()) accountPrefs.edit().putString("accounts", cleaned.toString()).apply()
   }
  }
  fun persistAccounts() {
@@ -119,6 +131,7 @@ private fun showBiometricPrompt(context: Context, title: String, onSuccess: () -
  }
  var activeId by rememberSaveable { mutableStateOf(accounts.first().id) }
  var pendingNewAccountId by rememberSaveable { mutableStateOf<String?>(null) }
+ var pendingNewAccountPhone by rememberSaveable { mutableStateOf("") }
  val gateways= remember { mutableStateMapOf<String,NativeTdLibGateway>() }
  val gateway=remember(activeId){gateways.getOrPut(activeId){NativeTdLibGateway()}}
  val folders=remember(activeId){TelegramFolderStore(context,activeId)}
@@ -132,10 +145,11 @@ private fun showBiometricPrompt(context: Context, title: String, onSuccess: () -
  val auth=if(missing) TelegramAuthState.Error("Telegram API ID / API Hash are not configured in GitHub Actions secrets.") else tdState
  LaunchedEffect(pendingNewAccountId, auth) {
   val newId = pendingNewAccountId
-  if (newId != null && auth == TelegramAuthState.Ready) {
-   accounts.add(TelegramAccountEntry(newId, "Telegram account ${accounts.size + 1}"))
+  if (newId != null && pendingNewAccountPhone.isNotBlank() && auth == TelegramAuthState.Ready) {
+   accounts.add(TelegramAccountEntry(newId, pendingNewAccountPhone))
    persistAccounts()
    pendingNewAccountId = null
+   pendingNewAccountPhone = ""
   }
  }
  LaunchedEffect(activeId,missing) { if(!missing) gateway.initialize(TdLibParameters(
@@ -217,6 +231,7 @@ private fun showBiometricPrompt(context: Context, title: String, onSuccess: () -
     onAdd={
      val id=UUID.randomUUID().toString()
      pendingNewAccountId=id
+     pendingNewAccountPhone=""
      activeId=id
      tab=0
      chat=null
@@ -259,8 +274,9 @@ private fun showBiometricPrompt(context: Context, title: String, onSuccess: () -
     listState=chatsListState)
    else -> TelegramConnectionScreen(auth,
     {v->
+     if (pendingNewAccountId == activeId) pendingNewAccountPhone = v.trim()
      val index=accounts.indexOfFirst{it.id==activeId}
-     if(index>=0){accounts[index]=accounts[index].copy(label=v);persistAccounts()}
+     if(index>=0){accounts[index]=accounts[index].copy(label=v.trim());persistAccounts()}
      scope.launch{runCatching{gateway.setPhoneNumber(v)}}
     },
     {v->scope.launch{runCatching{gateway.checkAuthenticationCode(v)}}},
@@ -299,32 +315,67 @@ private fun showBiometricPrompt(context: Context, title: String, onSuccess: () -
 @Composable private fun AccountSettingsScreen(
  accounts:List<TelegramAccountEntry>,activeId:String,onSelect:(String)->Unit,onAdd:()->Unit,onConnect:()->Unit,onSetPassword:()->Unit,onBiometricToggle:(Boolean,(Boolean)->Unit)->Unit,modifier:Modifier=Modifier
 ){
- Column(modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
+ val context=LocalContext.current
+ val securityPrefs=context.getSharedPreferences("app_security",Context.MODE_PRIVATE)
+ var securityExpanded by rememberSaveable { mutableStateOf(false) }
+ var biometricEnabled by remember { mutableStateOf(securityPrefs.getBoolean(AppPasswordStore.BIOMETRIC_ENABLED,false)) }
+ val biometricAvailable=BiometricManager.from(context).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK)==BiometricManager.BIOMETRIC_SUCCESS
+ Column(
+  modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=16.dp, vertical=12.dp),
+  verticalArrangement=Arrangement.spacedBy(14.dp)
+ ){
   Text("Settings",style=MaterialTheme.typography.headlineMedium)
-  Text("Security",style=MaterialTheme.typography.titleMedium)
-  OutlinedButton(onClick=onSetPassword,modifier=Modifier.fillMaxWidth()){Text("Set Password")}
-  Text("Choose a full password, 4/6/8-digit PIN or pattern. Biometrics can be enabled after setting an app lock.",style=MaterialTheme.typography.bodySmall)
-  val securityPrefs=LocalContext.current.getSharedPreferences("app_security",Context.MODE_PRIVATE)
-  var biometricEnabled by remember { mutableStateOf(securityPrefs.getBoolean(AppPasswordStore.BIOMETRIC_ENABLED,false)) }
-  val biometricAvailable=BiometricManager.from(LocalContext.current).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK)==BiometricManager.BIOMETRIC_SUCCESS
-  Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
-   Column(Modifier.weight(1f)){Text("Fingerprint / Face unlock",style=MaterialTheme.typography.titleSmall);Text(if(biometricAvailable)"Use your phone biometrics to unlock the app." else "Enroll a supported fingerprint or face lock in Android Settings.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
-   Switch(checked=biometricEnabled,onCheckedChange={enabled -> onBiometricToggle(enabled){biometricEnabled=it}},enabled=AppPasswordStore.isConfigured(securityPrefs)&&biometricAvailable)
-  }
-  UpdateCheckerCard()
-  Text("Account switch",style=MaterialTheme.typography.titleMedium)
-  Text("Each account uses its own Telegram session, saved folders and favourites.",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
-  LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)){
-   items(accounts,key={it.id}){account->
-    Card(Modifier.fillMaxWidth().clickable{onSelect(account.id)},colors=CardDefaults.cardColors(containerColor=if(account.id==activeId)MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer)){
-     Row(Modifier.fillMaxWidth().padding(16.dp),horizontalArrangement=Arrangement.SpaceBetween){
-      Column(Modifier.weight(1f)){Text(account.label,style=MaterialTheme.typography.titleMedium);Text(if(account.id==activeId)"Selected account" else "Tap to switch",style=MaterialTheme.typography.bodySmall)}
-      if(account.id==activeId)Text("Active",color=MaterialTheme.colorScheme.primary)
+  Card(Modifier.fillMaxWidth()) {
+   Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.fillMaxWidth().clickable { securityExpanded=!securityExpanded },horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+     Column(Modifier.weight(1f)) {
+      Text("Security",style=MaterialTheme.typography.titleLarge)
+      Text("App password, PIN, pattern and biometrics",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+     }
+     Text(if(securityExpanded)"⌃" else "⌄",style=MaterialTheme.typography.headlineSmall,color=MaterialTheme.colorScheme.primary)
+    }
+    if(securityExpanded) {
+     HorizontalDivider()
+     OutlinedButton(onClick=onSetPassword,modifier=Modifier.fillMaxWidth()){Text("Set Password / PIN / Pattern")}
+     Text("Choose a full password, 4/6/8-digit PIN or pattern. Biometrics can be enabled after setting an app lock.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+     Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
+      Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
+       Text("Fingerprint / Face unlock",style=MaterialTheme.typography.titleSmall)
+       Text(if(biometricAvailable)"Use your phone biometrics to unlock the app." else "Enroll a supported fingerprint or face lock in Android Settings.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+      }
+      Switch(checked=biometricEnabled,onCheckedChange={enabled -> onBiometricToggle(enabled){biometricEnabled=it}},enabled=AppPasswordStore.isConfigured(securityPrefs)&&biometricAvailable)
      }
     }
    }
   }
-  Button(onClick=onAdd,modifier=Modifier.fillMaxWidth()){Text("＋ Add Telegram account") }
+  Card(Modifier.fillMaxWidth()) {
+   Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+    Text("App updates",style=MaterialTheme.typography.titleLarge)
+    Text("Check GitHub for a newer Clone build.",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+    UpdateCheckerCard()
+   }
+  }
+  Card(Modifier.fillMaxWidth()) {
+   Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+    Text("Telegram accounts",style=MaterialTheme.typography.titleLarge)
+    Text("Each verified account keeps its own Telegram session, saved folders and favourites.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+    accounts.forEach { account ->
+     Card(
+      Modifier.fillMaxWidth().clickable { if(account.id!=activeId) onSelect(account.id) },
+      colors=CardDefaults.cardColors(containerColor=if(account.id==activeId)MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer)
+     ) {
+      Row(Modifier.fillMaxWidth().padding(14.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+       Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+        Text(account.label,style=MaterialTheme.typography.titleMedium)
+        Text(if(account.id==activeId)"Selected account" else "Tap to switch",style=MaterialTheme.typography.bodySmall)
+       }
+       if(account.id==activeId) Text("Active",color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelLarge)
+      }
+     }
+    }
+    Button(onClick=onAdd,modifier=Modifier.fillMaxWidth()){Text("＋ Add Telegram account")}
+   }
+  }
  }
 }
 
