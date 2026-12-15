@@ -315,7 +315,8 @@ private fun showBiometricPrompt(context: Context, title: String, onSuccess: () -
      }
     },
     downloadedFiles,
-    Modifier.padding(padding),
+    searchScopeKey=activeId,
+    modifier=Modifier.padding(padding),
     listState=chatsListState)
    else -> TelegramConnectionScreen(auth,
     {v->
