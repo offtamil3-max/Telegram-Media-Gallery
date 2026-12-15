@@ -147,3 +147,12 @@
 - Added biometric confirmation option to account switching as well as app unlock. Commit `0eba5d3149aca7ce873d7a4eddbaff9b57580a4a`.
 - Final version metadata: 1.9.6 / versionCode 32, commit `35dbef0170f3556831e82dcddc403639a548a7ab`. This supersedes intermediate v1.9.5/code31 metadata; do not distribute code31 as the final scope.
 - Final build status pending; verify the exact code32 run and artifact before sharing.
+
+
+## 2026-12-15 — Settings organization and verified-account list cleanup
+- Version 1.9.7 / versionCode 33.
+- Reorganized Settings into distinct Security, App updates and Telegram accounts cards; Security is collapsible.
+- Removed legacy generic unverified placeholder account rows from the persisted account list while preserving phone-number-labelled accounts. Existing TDLib session/media directories are not deleted.
+- New account persistence now requires a submitted phone number and TDLib authorization Ready; the phone number is retained as the account label.
+- Clone source commits: `982dcff40a111c5870e73983a85caabe6adc0deb`, `ff068fb4f8b2a44ebfc3825eea66e06371b16891`.
+- CI and device validation pending.
