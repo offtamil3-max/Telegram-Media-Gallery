@@ -48,6 +48,8 @@ import androidx.media3.common.Player
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.ui.PlayerView
@@ -93,7 +95,7 @@ import kotlinx.coroutines.launch
    if(total>0&&last>=total-8&&requestedForCount!=total){requestedForCount=total;onLoadMore()}
   }
  }
- PullToRefreshBox(isRefreshing=isRefreshing,onRefresh={if(!isRefreshing)screenScope.launch{isRefreshing=true;try{gateway.refreshActiveChat()}finally{isRefreshing=false}}},modifier=modifier.fillMaxSize()){
+ PullToRefreshBox(isRefreshing=isRefreshing,onRefresh={if(!isRefreshing)screenScope.launch{isRefreshing=true;try{gateway.refreshActiveChat();gridState.animateScrollToItem(0);listState.animateScrollToItem(0)}finally{isRefreshing=false}}},modifier=modifier.fillMaxSize()){
  Column(Modifier.fillMaxSize()){
   Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
@@ -113,7 +115,7 @@ import kotlinx.coroutines.launch
    }
   }
   else if(filter in listOf("All","Photo","Video","Animation","VideoNote")) LazyVerticalGrid(GridCells.Fixed(3),Modifier.weight(1f).fillMaxWidth(),state=gridState,contentPadding=PaddingValues(3.dp),horizontalArrangement=Arrangement.spacedBy(3.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
-   items(visual,key={it.id}){m->MediaGridTile(m,{selected=m.id;viewerPage=visual.indexOfFirst{item->item.id==m.id}.coerceAtLeast(0);if(m.mediaType!="Video"&&m.mediaType!="VideoNote")m.fileId?.let(onDownloadMedia)},{onLongPressMedia(m)})}
+   items(visual,key={it.id}){m->MediaGridTile(m,{selected=m.id;viewerPage=visual.indexOfFirst{item->item.id==m.id}.coerceAtLeast(0);if(m.mediaType!="Video"&&m.mediaType!="VideoNote")m.fileId?.let(onDownloadMedia)},{onLongPressMedia(m)},{id->gateway.ensureThumbnail(id)})}
   } else LazyColumn(state=listState,modifier=Modifier.weight(1f),contentPadding=PaddingValues(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
    items(other,key={it.id}){m->Card(Modifier.fillMaxWidth()){Row(Modifier.fillMaxWidth().combinedClickable(onClick={m.fileId?.let(onDownloadMedia)},onLongClick={onLongPressMedia(m)}).padding(14.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
     Column(Modifier.weight(1f)){Text(m.mediaType,color=MaterialTheme.colorScheme.primary);Text(m.fileName?.takeIf{it.isNotBlank()}?:m.preview,maxLines=2);Text(DateFormat.getDateTimeInstance().format(Date(m.dateUnix*1000L)),style=MaterialTheme.typography.labelSmall)}
@@ -144,8 +146,11 @@ import kotlinx.coroutines.launch
  }
 }
 @OptIn(ExperimentalFoundationApi::class)
-@Composable private fun MediaGridTile(m:TelegramMessage,onOpen:()->Unit,onLong:()->Unit){
+@Composable private fun MediaGridTile(m:TelegramMessage,onOpen:()->Unit,onLong:()->Unit,onThumbnailRequest:(Int)->Unit){
  val path=m.thumbnailPath?:m.localPath
+ LaunchedEffect(m.id,m.thumbnailFileId,m.thumbnailPath) {
+  if(m.thumbnailPath.isNullOrBlank()) m.thumbnailFileId?.let(onThumbnailRequest)
+ }
  Box(Modifier.fillMaxWidth().aspectRatio(1f).clipToBounds().background(MaterialTheme.colorScheme.surfaceVariant).combinedClickable(onClick=onOpen,onLongClick=onLong),contentAlignment=Alignment.Center){
   if(path!=null)AsyncImage(File(path),m.fileName?: "Telegram media",Modifier.fillMaxSize(),contentScale=ContentScale.Crop) else Text(m.mediaType)
   if(m.mediaType=="Video"||m.mediaType=="VideoNote")Text("▶",Modifier.align(Alignment.BottomEnd).padding(8.dp).background(Color.Black.copy(alpha=.7f)).padding(6.dp),color=Color.White)
@@ -193,7 +198,17 @@ import kotlinx.coroutines.launch
  val activity=context as? android.app.Activity
  val composeView=LocalView.current
  val trackSelector=remember(context,m.id){DefaultTrackSelector(context)}
- val player=remember(m.id,server.url){ExoPlayer.Builder(context).setTrackSelector(trackSelector).build().apply{
+ val codecSelector=remember {
+  object:MediaCodecSelector {
+   override fun getDecoderInfos(mimeType:String,requiresSecureDecoder:Boolean,requiresTunnelingDecoder:Boolean) =
+    MediaCodecSelector.DEFAULT.getDecoderInfos(mimeType,requiresSecureDecoder,requiresTunnelingDecoder)
+     .sortedByDescending { it.softwareOnly }
+  }
+ }
+ val renderersFactory=remember(context,codecSelector) {
+  DefaultRenderersFactory(context).setEnableDecoderFallback(true).setMediaCodecSelector(codecSelector)
+ }
+ val player=remember(m.id,server.url){ExoPlayer.Builder(context,renderersFactory).setTrackSelector(trackSelector).build().apply{
   // Do not force every Telegram file to video/mp4. Let Media3 sniff the container
   // so Matroska/MKV, WebM and other supported extractor formats can be detected.
   val item=MediaItem.Builder().setUri(Uri.parse(server.url)).build()
@@ -207,7 +222,7 @@ import kotlinx.coroutines.launch
  DisposableEffect(player) {
   val listener=object:Player.Listener {
    override fun onPlayerError(error:PlaybackException) {
-    playerError=error.message ?: "This video could not be streamed. Please retry."
+    playerError=if(error.errorCode==PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED) "இந்த வீடியோவின் 4K / 60 FPS format-ஐ சாதன decoder ஆதரிக்கவில்லை. Software decoder fallback முயற்சிக்கப்பட்டது." else (error.message ?: "This video could not be streamed. Please retry.")
    }
    override fun onPlaybackStateChanged(playbackState:Int) {
     if(playbackState==Player.STATE_READY) playerError=null
