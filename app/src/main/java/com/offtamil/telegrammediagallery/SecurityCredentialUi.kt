@@ -110,7 +110,7 @@ internal fun SetCredentialDialog(
                         Text("Choose a 4, 6 or 8 digit PIN.")
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf(4, 6, 8).forEach { length ->
-                                TextButton(onClick = { pinLength = length; first = ""; confirm = ""; error = "" }) { Text("$length digits") }
+                                TextButton(onClick = { pinLength = length; first = ""; confirm = ""; error = "" }) { Text(if (pinLength == length) "✓ $length digits" else "$length digits") }
                             }
                         }
                     }
