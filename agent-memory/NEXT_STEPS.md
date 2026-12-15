@@ -75,3 +75,8 @@ Update this file after every task/build attempt.
 - Test biometric enable prompt, app unlock via fingerprint and face where Android reports BIOMETRIC_WEAK available, cancel/failure behavior, and manual credential fallback. Do not claim face support on the user's model until verified; OEM face unlock may not be exposed to BiometricPrompt.
 - Test pin/unpin from both overflow and long-press menus; verify Telegram confirms operation, correct toast feedback, pinned section/order update, unpin return to normal list, and 10-chat cap message.
 - Version 1.9.5 / versionCode 31. CI/device validation pending.
+
+
+## Final scope update
+- Account switching also offers Biometric confirmation when enabled, alongside configured password/PIN/pattern.
+- Final release target: v1.9.6 / versionCode 32. Verify final commit's Actions run and artifact; do not use any intermediate v1.9.5 artifact as the final release.
