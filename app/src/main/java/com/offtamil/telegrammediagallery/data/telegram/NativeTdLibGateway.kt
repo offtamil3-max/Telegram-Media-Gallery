@@ -485,6 +485,20 @@ class NativeTdLibGateway : TdLibGateway {
             username.matches(Regex("^[a-z0-9_]{5,32}$"))
 
         val titleQuery = query.lowercase(Locale.ROOT)
+
+        // Search chats already known to this Telegram account as well as Telegram's
+        // public directory. This gateway is account-scoped, so results never leak
+        // between signed-in accounts.
+        send(TdApi.SearchChats(titleQuery, 100)) { result ->
+            if (publicSearchQuery != query || result !is TdApi.Chats) return@send
+            result.chatIds.forEach { id ->
+                send(TdApi.GetChat(id)) { chatResult ->
+                    if (publicSearchQuery != query || chatResult !is TdApi.Chat) return@send
+                    publishPublicSearchChat(chatResult, query)
+                }
+            }
+        }
+
         send(TdApi.SearchPublicChats(if (explicitlyUsername) username else titleQuery, null)) { result ->
             if (publicSearchQuery != query || result !is TdApi.Chats) return@send
             result.chatIds.forEach { id ->
