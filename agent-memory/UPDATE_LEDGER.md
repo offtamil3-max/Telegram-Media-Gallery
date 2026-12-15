@@ -120,3 +120,10 @@ Append-only operational history. Newest entries go at the bottom. Never delete f
 - Added biometric confirmation as an option in the account-switch confirmation dialog, in addition to the configured password/PIN/pattern. Commit: `0eba5d3149aca7ce873d7a4eddbaff9b57580a4a`.
 - Final release version is 1.9.6 / versionCode 32 (version metadata commit `35dbef0170f3556831e82dcddc403639a548a7ab`). This supersedes the intermediate 1.9.5/code31 value above; code31 build was in progress but did not include the final account-switch biometric option.
 - Final CI run for code32: pending discovery/verification. Do not share an APK until exact final commit build succeeds and artifact/signature are checked.
+
+
+## 2026-12-15 — Final v1.9.6 Build #270 started
+- Final source/version commit: `35dbef0170f3556831e82dcddc403639a548a7ab`; version 1.9.6 / versionCode 32.
+- GitHub Actions Build #270 run ID `49451629999`; URL: https://github.com/offtamil3-max/Telegram-Media-Gallery/actions/runs/49451629999.
+- Job `debug-apk` ID `152226247162` is IN_PROGRESS at the Gradle APK build step. TDLib runtime verification, permanent signing-key restore and signing identity verification have succeeded. APK compile/signature/artifact steps have not yet completed. Artifact not yet available.
+- This run includes the final security and pin feedback code plus versionCode 32. Do not distribute an earlier intermediate build.
