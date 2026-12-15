@@ -172,3 +172,11 @@
 - Clone-only code changes: TDLib parameter submission now guarded against duplicate/stale submissions; chat history refresh serializes and waits for the request, preserves previously loaded media, requests latest 100, and returns lists to top; missing thumbnails are explicitly retried; Media3 software codec preference and decoder fallback enabled.
 - Source commits: bb342ebd5bf9aebad8fa9c739f3b0f379879daa7, 16b60927a68f8f5b2cc1784b2127c44f1b80d2a7, 8eab9462b2eaa1ea02091602e7b483488caa4a8a; version bump a1469ad00d03a642e35e42de3f0ea467823e2cf2.
 - Target version 1.9.9 / versionCode 35. CI pending at time of update; device testing NOT TESTED. Media3 software decoder fallback requires compilation and device verification; 4K 60fps playback cannot be guaranteed if the device has no capable software decoder.
+
+
+## 2026-12-15 — Global Search account scope (v1.10.0 / code 36)
+- User requested Global Search be brought to the second account and work correctly on every account; this is the immediate priority. Account resume/lock/TDLib retry regressions are noted for a later pass and were not changed here.
+- Root cause: TelegramChatsScreen LaunchedEffect depended only on normalizedQuery; switching account with the same query did not rerun the search. MainActivity owns one NativeTdLibGateway per account, each with isolated publicSearchResults.
+- Fix: add selected account ID to search effect key; query reruns for each selected account. Search now combines TDLib SearchChats (known chats for current account) with SearchPublicChats and SearchPublicChat (public directory). Results label is Global Search Results.
+- Source commits: a1adc6a678e48b24d691b7af17df7ceed3a826d4, ec435af8bbd3b8759fc681bcd12c0035e6d0ac35, 1f911e49735d099c9336b8569f31d5a84270729d, version bump 18e948ffb3b44131d82057de635baa6652b7d7a4.
+- Target v1.10.0 / code 36. Build #299 run https://github.com/offtamil3-max/Telegram-Media-Gallery/actions/runs/49467473935; status in progress at time of entry. Device validation not yet done.
