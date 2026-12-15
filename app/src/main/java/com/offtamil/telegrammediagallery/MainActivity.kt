@@ -285,7 +285,10 @@ private fun showBiometricPrompt(context: Context, title: String, onSuccess: () -
   Text("Verify your app lock to switch Telegram account.")
   CredentialEntry(AppPasswordStore.credentialType(context.getSharedPreferences("app_security",Context.MODE_PRIVATE)),switchCredential,{switchCredential=it;switchError=""})
   if(switchError.isNotBlank()) Text(switchError,color=MaterialTheme.colorScheme.error)
- }},confirmButton={TextButton(onClick={val p=context.getSharedPreferences("app_security",Context.MODE_PRIVATE);if(AppPasswordStore.verify(p,switchCredential)){activeId=switchTarget!!;chat=null;switchTarget=null;switchPassword=""}else switchError="Incorrect password"}){Text("Verify & Switch")}},dismissButton={TextButton(onClick={switchTarget=null;switchPassword="";switchError=""}){Text("Cancel")}})
+ }},confirmButton={Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+  TextButton(onClick={val p=context.getSharedPreferences("app_security",Context.MODE_PRIVATE);if(AppPasswordStore.verify(p,switchCredential)){activeId=switchTarget!!;chat=null;switchTarget=null;switchPassword="";switchCredential=""}else switchError="Incorrect app lock"}){Text("Verify & Switch")}
+  if(context.getSharedPreferences("app_security",Context.MODE_PRIVATE).getBoolean(AppPasswordStore.BIOMETRIC_ENABLED,false)) TextButton(onClick={showBiometricPrompt(context,"Confirm account switch",{activeId=switchTarget!!;chat=null;switchTarget=null;switchCredential=""},{switchError=it})}){Text("Biometric")}
+ }},dismissButton={TextButton(onClick={switchTarget=null;switchPassword="";switchCredential="";switchError=""}){Text("Cancel")}})
  if(showSetPassword) SetCredentialDialog(onDismiss={showSetPassword=false},onSave={credentialType,secret ->
   AppPasswordStore.set(context.getSharedPreferences("app_security",Context.MODE_PRIVATE),secret,credentialType)
   Toast.makeText(context,"App lock saved successfully",Toast.LENGTH_SHORT).show()
