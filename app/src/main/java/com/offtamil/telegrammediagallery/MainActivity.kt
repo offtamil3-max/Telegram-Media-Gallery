@@ -263,7 +263,16 @@ private fun showBiometricPrompt(context: Context, title: String, onSuccess: () -
  }}) { padding ->
   when {
    tab==2 -> AccountSettingsScreen(accounts,activeId,
-    onSelect={id->if(id!=activeId){val p=context.getSharedPreferences("app_security",Context.MODE_PRIVATE);if(AppPasswordStore.isConfigured(p)){switchTarget=id;switchPassword="";switchCredential="";switchError=""}else{activeId=id;chat=null}}},
+    onSelect={id->if(id!=activeId){
+     val p=context.getSharedPreferences("app_security",Context.MODE_PRIVATE)
+     val biometric=p.getBoolean(AppPasswordStore.BIOMETRIC_ENABLED,false) &&
+      BiometricManager.from(context).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK)==BiometricManager.BIOMETRIC_SUCCESS
+     if(biometric) showBiometricPrompt(context,"Confirm account switch",{
+      activeId=id;chat=null;switchTarget=null;switchCredential="";switchError=""
+     },{message->switchTarget=id;switchPassword="";switchCredential="";switchError=message})
+     else if(AppPasswordStore.isConfigured(p)){switchTarget=id;switchPassword="";switchCredential="";switchError=""}
+     else{activeId=id;chat=null}
+    }},
     onAdd={
      val id=UUID.randomUUID().toString()
      pendingNewAccountId=id
