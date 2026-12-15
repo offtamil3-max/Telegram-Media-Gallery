@@ -433,6 +433,8 @@ class NativeTdLibGateway : TdLibGateway {
         mutablePublicSearchResults.value = emptyList()
         if (mutableAuthorizationState.value != TelegramAuthState.Ready || query.length < 2) return
 
+        // Telegram usernames are case-insensitive. Accept @name, t.me/name and
+        // a bare username; title search still runs for ordinary text queries.
         val username = query
             .removePrefix("https://t.me/")
             .removePrefix("http://t.me/")
@@ -440,9 +442,14 @@ class NativeTdLibGateway : TdLibGateway {
             .removePrefix("@")
             .substringBefore("/")
             .trim()
-        val isUsernameLookup = query.startsWith("@") || query.contains("t.me/")
+            .lowercase(Locale.ROOT)
+        val explicitlyUsername = query.startsWith("@", ignoreCase = true) ||
+            query.contains("t.me/", ignoreCase = true)
+        val bareUsername = !query.contains(" ") &&
+            username.matches(Regex("^[a-z0-9_]{5,32}$"))
 
-        send(TdApi.SearchPublicChats(if (isUsernameLookup) username else query.removePrefix("@"), null)) { result ->
+        val titleQuery = query.lowercase(Locale.ROOT)
+        send(TdApi.SearchPublicChats(if (explicitlyUsername) username else titleQuery, null)) { result ->
             if (publicSearchQuery != query || result !is TdApi.Chats) return@send
             result.chatIds.forEach { id ->
                 send(TdApi.GetChat(id)) { chatResult ->
@@ -452,8 +459,7 @@ class NativeTdLibGateway : TdLibGateway {
             }
         }
 
-        // Resolve an exact @username or t.me link as well as prefix/title search.
-        if (isUsernameLookup && username.isNotBlank()) {
+        if ((explicitlyUsername || bareUsername) && username.isNotBlank()) {
             send(TdApi.SearchPublicChat(username)) { result ->
                 if (publicSearchQuery == query && result is TdApi.Chat) {
                     publishPublicSearchChat(result, query)
