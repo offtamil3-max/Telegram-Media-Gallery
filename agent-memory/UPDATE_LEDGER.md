@@ -127,3 +127,15 @@ Append-only operational history. Newest entries go at the bottom. Never delete f
 - GitHub Actions Build #270 run ID `49451629999`; URL: https://github.com/offtamil3-max/Telegram-Media-Gallery/actions/runs/49451629999.
 - Job `debug-apk` ID `152226247162` is IN_PROGRESS at the Gradle APK build step. TDLib runtime verification, permanent signing-key restore and signing identity verification have succeeded. APK compile/signature/artifact steps have not yet completed. Artifact not yet available.
 - This run includes the final security and pin feedback code plus versionCode 32. Do not distribute an earlier intermediate build.
+
+
+## 2026-12-15 — Settings organization and legacy unverified account cleanup
+- Branch: `clone/stable-1.8.3`; starting source based on the current Clone line at version 1.9.6 / code 32.
+- User supplied screenshots showing two real phone-number account labels and generic legacy placeholder rows (Telegram account 2 / Telegram account 3). User explicitly identified the generic rows as never phone-verified dummy accounts and requested their removal; the real phone-number rows must remain.
+- `MainActivity.kt` changes: Settings is reorganized into clean card sections; Security is a collapsible section containing password/PIN/pattern and biometric controls; App updates and Telegram accounts are separate ordered cards; account rows remain selectable and the Add Telegram account button remains available.
+- Legacy cleanup: on loading the saved account list, generic placeholder labels matching `Telegram account N` are filtered out and the cleaned list is persisted. Real phone-number-labelled accounts are preserved. TDLib session/media directories are not deleted.
+- Phantom prevention: a newly staged account is persisted only after the user has submitted a phone number for that staged account and TDLib reaches `Ready`; the verified phone number becomes its label. This prevents an unverified staged account from appearing as a saved account.
+- Source commit: `982dcff40a111c5870e73983a85caabe6adc0deb`; version bump commit: `ff068fb4f8b2a44ebfc3825eea66e06371b16891`; version 1.9.7 / versionCode 33.
+- Scope: requested Settings UI + narrowly required account-list migration/new-account persistence guard. No Telegram authentication implementation, TDLib APIs, existing phone-number sessions, storage paths, signing, package ID or Stable branch changes. Stable remains untouched.
+- CI/build: queued/not yet verified at time of this entry. Device verification: NOT TESTED. Account cleanup removes only saved list entries with generic placeholder labels; it deliberately leaves any corresponding local directories untouched to avoid deleting user data.
+- Next: verify Clone Actions for the exact version 1.9.7 commit, inspect APK signing fingerprint and artifact; then device-test that both phone-number accounts remain, dummy rows disappear, Security expands/collapses, and an unverified Add flow never creates a saved row.
