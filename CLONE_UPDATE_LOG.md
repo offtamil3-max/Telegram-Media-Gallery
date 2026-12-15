@@ -109,3 +109,11 @@
 - User reports in-app update download/install flow now works successfully. Preserve it and test it during future release changes.
 - Agent policy updated: design/UI requests are strictly limited to the exact user-requested UI elements. No unrelated UI or non-UI changes; ask permission if broader changes are technically required.
 - Stable branch remains untouched.
+
+
+## 2026-12-15 — Correct account-add flow per user clarification
+- User clarified the intended Settings behavior: exactly ONE visible account action button, labelled `＋ Add Telegram account`. No account-action dialog and no separate `Open selected account` button.
+- Pressing Add Telegram account must create/select a new account and immediately enter the existing Telegram phone-number authentication flow; after phone number + OTP (and 2-step password if Telegram requests it), that new account becomes logged in. Existing account cards remain available for selecting existing accounts.
+- Clone source UI commit: `25fdcdf08195ab0d26f97bfdb234e6e06fd94c23`. Version: 1.9.3 / versionCode 29, commit `397a31c564e11d59ed619fb8a6bf9bbc17450745`.
+- Removed the intermediate Telegram accounts dialog and its Add/Open choices. Reused existing `onAdd` flow that creates a new account ID, persists account list, sets it active, and returns to the Telegram connection/auth screen.
+- CI and device validation pending. Stable branch untouched.
