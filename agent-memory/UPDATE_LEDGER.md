@@ -1,0 +1,52 @@
+# Update and Build Ledger
+
+Append-only operational history. Newest entries go at the bottom. Never delete failed attempts.
+
+## 2026-12-14 — Fullscreen and update infrastructure baseline
+- Branch: `clone/stable-1.8.3`.
+- Existing updater/release workflow and APK checksum/signing checks were recorded in root `CLONE_UPDATE_LOG.md`.
+- Version 1.8.5 / code 21 CI run #182 succeeded; device in-place update/data persistence pending at that time.
+- Later fullscreen commits: `6634865e59c5d7aeb97057c4dfe53b8c2300c85c`, `74973be5558a47083ec3196a4ae5897452384f20`, `5c6999f974b97b300c394b7d16a5dc71e2cdf591`, `0dbbe1cda37dabb260cbc089d9efd390ba9b8a09`, `7838ecee5ca18cbc9b55f97c6ac8d4a4df4804c4`.
+- Outcomes/device evidence are detailed in `PROJECT_HISTORY.md`; do not infer unrecorded build success.
+
+## 2026-12-14 — Signing identity rotation
+- User-authorized fresh-install signing rotation was recorded.
+- New CI identity fingerprint: `9fb67ba382f3b6b1db939d632ef148d6cd3e2bace5c5c24094a09f6ff678f388`.
+- Durable GitHub Actions secret names configured; secret values intentionally not stored.
+- Earlier certificate `3b3b1794...` is historical and must not be confused with the key used by latest CI.
+- Do not rotate again without explicit informed user authorization and device certificate comparison.
+
+## 2026-12-15 — Public Telegram search implementation and failed CI attempts
+- Branch: `clone/stable-1.8.3`.
+- Feature commits recorded: `a9dee5149751e757a3dfe122d3a89e86038566ab`, `e3d8ffeaaca3420151667530a0a6c41bc29d9acc`, `f8ba5bb730b346d95b87c049f01cfa1b42776afb`.
+- CI runs #214, #215, #216 failed at Kotlin compilation because TDLib `SearchPublicChats` required two constructor arguments; the type filter was missing.
+- Latest fix commit: `0e14a3b7d4b24634716c291b973ea032807ca85f`, passing `null` as the second type-filter argument.
+- Failure cause was a compile-time API signature mismatch, not a signing secret failure. Build #216 logs showed the permanent key restoration and fingerprint verification succeeded before compilation failed.
+
+## 2026-12-15 — Build #217 succeeded
+- Branch: `clone/stable-1.8.3`.
+- Source SHA: `0e14a3b7d4b24634716c291b973ea032807ca85f`.
+- Run ID: `49439356314`; URL: https://github.com/offtamil3-max/Telegram-Media-Gallery/actions/runs/49439356314
+- Job ID: `152184487303`; conclusion SUCCESS.
+- TDLib runtime download/checksum, permanent key restore, key fingerprint check, Gradle APK build, APK signature verification, artifact upload and Clone release publication all succeeded.
+- Verified signing fingerprint: `9fb67ba382f3b6b1db939d632ef148d6cd3e2bace5c5c24094a09f6ff678f388`.
+- Artifact: `telegram-media-gallery-debug`, ID `16832727636`, 31,329,079 bytes, expiry 2027-03-15; digest `sha256:54f214cfcaf8712f52034fd9b9c454dcfbd6028dbb3e2847bdea945f8ff8e6d9`.
+- Result: CI VERIFIED. Public channel search/join behavior on a physical phone remains NOT TESTED by CI.
+- User report after the installation discussion: update completed without uninstall and previous data remained. Status USER-REPORTED; exact installed build/certificate not independently checked.
+- Next: verify release metadata/version and ask user to test search, public username resolution, Join/Open, and data persistence with a normal in-place update. Do not ask user to uninstall.
+
+## Template for every future attempt
+### YYYY-MM-DD — Short task name
+- Branch / starting SHA:
+- User request:
+- Source files inspected/changed:
+- Commit SHA:
+- VersionName / versionCode:
+- Tests run and results:
+- CI run ID / URL / job conclusion:
+- Artifact ID/name / checksum / expiry:
+- Signing fingerprint and comparison result:
+- Device test: DEVICE-VERIFIED / USER-REPORTED / NOT TESTED:
+- Failure details / root cause (include even if later fixed):
+- Known risks / unfinished work:
+- Next action:
