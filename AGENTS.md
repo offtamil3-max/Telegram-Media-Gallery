@@ -96,3 +96,11 @@
 - If the requested UI change cannot be implemented without touching non-UI logic or changing behavior, STOP and explain the dependency. Ask for permission before expanding scope.
 - Before editing, list the exact UI files/components in scope and inspect them. After editing, review the diff to ensure unrelated files/logic were not changed. Record scope and verification in Agent Memory and CLONE_UPDATE_LOG.
 - This rule applies equally to work performed through skills, connectors, code generators, design tools, and other agents. Tool choice does not grant permission to expand scope.
+
+
+## 10. Mandatory build/update response format for the user
+- Whenever the user asks for an APK/build/update, or a new APK is produced, the response MUST include: app versionName + versionCode; a concise exact list of changes included in that build; GitHub Actions run/build link; and the APK artifact/download link when the artifact exists and is not expired.
+- The GitHub Actions run link is mandatory even when the build is still queued/running/failed, so the user can open it and see the live status/conclusion. State the actual status accurately.
+- If build is pending/running, say APK is not ready and provide the run link. If failed, say failed, summarize the failure and provide the run link. If successful, provide the run link plus artifact link and artifact expiry when known.
+- Never invent a run URL, artifact URL, version, change list, or success status. Retrieve/verify the exact run and artifact for the exact source commit first.
+- For each release, summarize only changes actually included in that commit/build; distinguish source changes from device-tested behavior.
