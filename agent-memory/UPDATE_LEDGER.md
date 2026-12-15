@@ -114,3 +114,9 @@ Append-only operational history. Newest entries go at the bottom. Never delete f
 - Main security integration commit: `7510d755bec63e4e577e654eadcab452f953fe08`; biometric state callback correction `9b982f0c89b22e77c841b23e3ac479dfaa3b0add`; PIN selector correction `9c451fbbb2b1ae7bea3d7d5f6ac8212953707a24` and UI selection `d3eba5cfeec83e540a23484d800a8dbaecacc219`; credential UI file commit `d9b744596d91fe19eadbe2dfbc5033ecd2e10ce7`; store `c59bbace93e2454abf8f1360c5c7019a79168d00`; dependency commits `cbe0c0e1c77b2c2ee6849fcf70c000dc72b24942`, `d59d141f1110dd23eafce592a69405d197aa0df1`.
 - Build/compile CI: PENDING. Device verification: NOT TESTED. No claims of biometric hardware compatibility until tested on the user's phone. Stable branch untouched.
 - Next: run CI; resolve compile/test failures only on Clone. Test existing password migration, password/PIN/pattern setup and verification, biometric enrollment/auth/cancel/fallback, account switching with each credential, chat pin/unpin success/error, pin cap and pinned ordering.
+
+
+## 2026-12-15 — Final security scope extension and version 1.9.6
+- Added biometric confirmation as an option in the account-switch confirmation dialog, in addition to the configured password/PIN/pattern. Commit: `0eba5d3149aca7ce873d7a4eddbaff9b57580a4a`.
+- Final release version is 1.9.6 / versionCode 32 (version metadata commit `35dbef0170f3556831e82dcddc403639a548a7ab`). This supersedes the intermediate 1.9.5/code31 value above; code31 build was in progress but did not include the final account-switch biometric option.
+- Final CI run for code32: pending discovery/verification. Do not share an APK until exact final commit build succeeds and artifact/signature are checked.
