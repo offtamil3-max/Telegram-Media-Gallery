@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -159,8 +160,6 @@ class NativeTdLibGateway : TdLibGateway {
         } else if (waitingForTdlibParameters) {
             tdlibParametersSubmitted.set(false)
             configureTdLib()
-        } else if (mutableAuthorizationState.value is TelegramAuthState.Error) {
-            mutableAuthorizationState.value = TelegramAuthState.WaitingForTdlibParameters
         }
     }
 
@@ -211,7 +210,8 @@ class NativeTdLibGateway : TdLibGateway {
             mutableMessageHistoryLoading.value = true
             mutableMessageHistoryError.value = null
             try {
-                suspendCancellableCoroutine<Unit> { continuation ->
+                val completed = withTimeoutOrNull(20_000L) {
+                    suspendCancellableCoroutine<Unit> { continuation ->
                     send(TdApi.GetChatHistory(chatId, fromMessageId, 0, limit.coerceIn(1, 100), false)) { result ->
                         try {
                             if (mutableActiveChatId.value == chatId && result is TdApi.Messages) {
@@ -231,6 +231,10 @@ class NativeTdLibGateway : TdLibGateway {
                             if (continuation.isActive) continuation.resume(Unit)
                         }
                     }
+                    }
+                }
+                if (completed == null && mutableActiveChatId.value == chatId) {
+                    mutableMessageHistoryError.value = "Telegram media refresh timed out. Pull to refresh again."
                 }
             } finally {
                 mutableMessageHistoryLoading.value = false
