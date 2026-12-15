@@ -1,0 +1,33 @@
+# Next Steps
+
+Update this file after every task/build attempt.
+
+## Immediate next actions
+1. Verify current Clone branch HEAD and source metadata; confirm `app/build.gradle.kts` versionName/versionCode and latest Clone release metadata.
+2. Provide the Build #217 APK artifact/release to the user only after checking the actual release link and artifact details. Do not present a guessed APK URL.
+3. User should install as a normal in-place update (do not uninstall first) and confirm app opens and existing Telegram login/session, password, accounts, folders, favourites and settings remain intact.
+4. Ask the user to test the newly added search behavior on-device:
+   - local channel/chat names match regardless of capitalization;
+   - partial public channel name search;
+   - exact `@username` lookup;
+   - `t.me/username` lookup;
+   - Join for non-member public channels, then open channel and browse media;
+   - Open for already joined channels.
+5. Record each device result in UPDATE_LEDGER and CLONE_UPDATE_LOG. If any failure occurs, capture exact screen/log behavior, inspect source, fix only Clone and rerun CI.
+6. Confirm the currently installed APK signing certificate only if a reliable device-side certificate readout is available. Build #217 used fingerprint `9fb67ba382f3b6b1db939d632ef148d6cd3e2bace5c5c24094a09f6ff678f388`; do not rotate or silently change it.
+7. Continue feature-by-feature regression checks. Keep all work on Clone.
+
+## Known pending / not yet device-verified
+- Public Telegram channel search and Join/Open UX after Build #217.
+- Real-device verification of user data persistence for the exact Build #217 APK, despite the user's general report that a recent update preserved data.
+- Verify fullscreen landscape/cutout behavior on the user's device if it has not been tested against the latest relevant build.
+- Check image browsing/swipe, document opening, video playback/streaming, slow motion, folders, favourites, account switching, password and settings during regression testing as relevant.
+
+## Do not do
+- Do not uninstall the app as a routine update step.
+- Do not clear app storage or TDLib directories.
+- Do not change package ID or signing key.
+- Do not modify Stable or promote Clone without explicit exact-scope approval.
+- Do not claim device tests passed based only on GitHub Actions.
+- Do not remove existing features to get a green build.
+- Do not commit secrets or private signing material.
