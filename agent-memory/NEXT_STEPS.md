@@ -38,3 +38,10 @@ Update this file after every task/build attempt.
 - Version 1.9.2 / code 28.
 - Pending: CI build and on-device validation of dialog actions, account persistence, account switching/password confirmation and selected-account opening.
 - Do not uninstall for update; preserve signing identity and user data.
+
+
+## Latest build and user feedback
+- Build #226 for v1.9.2 / code 28: CI SUCCESS. Run: https://github.com/offtamil3-max/Telegram-Media-Gallery/actions/runs/49442795078. Artifact ID: 16835425130.
+- User reports the app's in-app updater can now download and apply updates successfully. Preserve and regression-test this path.
+- Settings account-action consolidation is built; verify on device that the single button opens the dialog, Add account works, Open selected account works, and existing account switching remains intact.
+- Enforce strict UI-only scope for future design tasks: only requested UI elements; no unrelated logic or screens. Ask before any necessary non-UI expansion.
