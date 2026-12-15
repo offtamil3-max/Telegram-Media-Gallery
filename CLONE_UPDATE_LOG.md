@@ -117,3 +117,10 @@
 - Clone source UI commit: `25fdcdf08195ab0d26f97bfdb234e6e06fd94c23`. Version: 1.9.3 / versionCode 29, commit `397a31c564e11d59ed619fb8a6bf9bbc17450745`.
 - Removed the intermediate Telegram accounts dialog and its Add/Open choices. Reused existing `onAdd` flow that creates a new account ID, persists account list, sets it active, and returns to the Telegram connection/auth screen.
 - CI and device validation pending. Stable branch untouched.
+
+
+## 2026-12-15 — New-account phone login must precede account activation
+- User clarified the Add Telegram account flow: tapping the single button must immediately show phone-number entry; then Telegram OTP (and optional 2-step password); only after successful authorization should the new account appear in the account list/become a completed account. Do not show Settings with the new account already marked Active before phone verification.
+- Fix: new account ID is now staged in `pendingNewAccountId`; Add action switches to Telegram tab (`tab=0`) and initializes its isolated TDLib session. The new account is persisted into the account list only after `TelegramAuthState.Ready`. Existing account records and session paths are untouched.
+- Source commit: `65b30e88778c36c6c0f124aefcdde660074ffe8f`. Version 1.9.4 / versionCode 30, commit `b19c13b4c217c45bf4e6f2db47cc859a5b158b4b`.
+- CI and device validation pending. Stable branch untouched.
