@@ -340,7 +340,7 @@ class NativeTdLibGateway : TdLibGateway {
             // this requested range has completed or failed.
             val latch = java.util.concurrent.CountDownLatch(1)
             val response = java.util.concurrent.atomic.AtomicReference<TdApi.Object?>()
-            activeClient.send(TdApi.DownloadFile(fileId, 32, offset, limit, true)) { result ->
+            activeClient.send(TdApi.DownloadFile(fileId, 1, offset, limit, true)) { result ->
                 response.set(result)
                 latch.countDown()
             }
@@ -356,8 +356,12 @@ class NativeTdLibGateway : TdLibGateway {
             val path = local.path.takeIf { it.isNotBlank() } ?: return@synchronized null
             val localFile = java.io.File(path)
             val requiredEnd = offset + limit
+            // TDLib may return a cached prefix that begins before the requested range.
+            // Check whether the returned prefix covers the entire requested interval,
+            // rather than requiring its starting offset to equal this request's offset.
             val prefixReady = local.isDownloadingCompleted ||
-                (local.downloadOffset == offset && local.downloadedPrefixSize >= limit)
+                (local.downloadOffset <= offset &&
+                    local.downloadOffset + local.downloadedPrefixSize >= requiredEnd)
             val bytesPresent = localFile.exists() && localFile.length() >= requiredEnd
             if (prefixReady && bytesPresent) localFile else null
         }
