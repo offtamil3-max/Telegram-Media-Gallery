@@ -50,3 +50,14 @@ Append-only operational history. Newest entries go at the bottom. Never delete f
 - Failure details / root cause (include even if later fixed):
 - Known risks / unfinished work:
 - Next action:
+
+
+## 2026-12-15 — Settings account buttons combined
+- Branch: `clone/stable-1.8.3`.
+- User request: combine the separate Add Telegram account and Connect/Open selected account buttons into one visible button.
+- Source commit: `7bcc3e6745d39fff15a0f6b3432311de55d79620`; changed `MainActivity.kt`.
+- UI behavior: one `Manage / Add Telegram account` button opens an account-actions dialog offering Add account or Open selected account. Existing account cards still select the active account.
+- Version bump: 1.9.2 / versionCode 28; commit `cf735c74c6c9e15a96d3d90b46de07a413a23c89`.
+- Tests/CI: pending. Device behavior: NOT TESTED.
+- Risks: validate Compose compilation, dialog actions, account switching confirmation/password, add-account persistence and opening selected account.
+- Next: run/inspect GitHub Actions; record success or exact failure.
