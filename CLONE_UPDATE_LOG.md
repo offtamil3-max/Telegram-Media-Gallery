@@ -165,3 +165,10 @@
 - Long video: TDLib byte-range validation accepts any downloaded prefix covering the requested range; range download priority raised; Media3 HTTP read timeout is 120 seconds; playback errors show a retry option.
 - Commits: `12221b88b16c662e196399b8a04c344ed1b24af9`, `6260d34b77a312c87563a296c80343eae04e5210`, `e3f8cccf57c6316ace7a241ec842128f5e6e3284`, `de55fca0692ac6b4b26a98fab9d1904d457f3938`, `c4cd141213fe5a221def8225b6dc97a88504a741`, `9747bf7091e99198509565d307fb4803dbdd5d85`.
 - CI and physical-device tests pending.
+
+
+## 2026-12-15 — Regression fixes from user screenshots (v1.9.9 / code 35)
+- User installed Clone v1.9.8 / code 34 (Build #288 succeeded; run https://github.com/offtamil3-max/Telegram-Media-Gallery/actions/runs/49462443836; artifact ID 16843183414) and reported second-account TDLib setup error 400, unsupported 4K H.264 decoder, missing video thumbnails, and refresh spinner/history reset behavior.
+- Clone-only code changes: TDLib parameter submission now guarded against duplicate/stale submissions; chat history refresh serializes and waits for the request, preserves previously loaded media, requests latest 100, and returns lists to top; missing thumbnails are explicitly retried; Media3 software codec preference and decoder fallback enabled.
+- Source commits: bb342ebd5bf9aebad8fa9c739f3b0f379879daa7, 16b60927a68f8f5b2cc1784b2127c44f1b80d2a7, 8eab9462b2eaa1ea02091602e7b483488caa4a8a; version bump a1469ad00d03a642e35e42de3f0ea467823e2cf2.
+- Target version 1.9.9 / versionCode 35. CI pending at time of update; device testing NOT TESTED. Media3 software decoder fallback requires compilation and device verification; 4K 60fps playback cannot be guaranteed if the device has no capable software decoder.
