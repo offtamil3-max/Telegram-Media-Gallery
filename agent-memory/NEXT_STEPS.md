@@ -110,3 +110,13 @@ Update this file after every task/build attempt.
 - Verify thumbnail IDs and ensureThumbnail requests actually produce thumbnailPath on device; if Telegram has no thumbnail metadata for some videos, inspect TDLib Video metadata before adding fallback.
 - Device test all defects after CI: second-account switch without restarting app; 4K H.264 video; thumbnail grid; pull refresh while Video filter selected, confirm older items remain and spinner stops.
 - No Stable edits; preserve signing identity, package ID and user data.
+
+
+## Latest priority — Global Search for every account (v1.10.0 / code 36)
+- User's current first priority is Global Search. They report it missing/nonfunctional on the second Telegram account. Fix is on Clone only.
+- Root cause found: TelegramChatsScreen search LaunchedEffect was keyed only by query. On account switch with unchanged query, no search was issued for the new account. Each account already owns a separate NativeTdLibGateway and StateFlow.
+- Added active account ID as searchScopeKey to rerun search on account change. Added TDLib SearchChats(query, 100) for chats known to the selected account, merged with SearchPublicChats/SearchPublicChat results. Heading renamed Global Search Results.
+- Commits: a1adc6a678e48b24d691b7af17df7ceed3a826d4; ec435af8bbd3b8759fc681bcd12c0035e6d0ac35; 1f911e49735d099c9336b8569f31d5a84270729d; version 18e948ffb3b44131d82057de635baa6652b7d7a4.
+- Version 1.10.0 / code 36. Build #299 run https://github.com/offtamil3-max/Telegram-Media-Gallery/actions/runs/49467473935; inspect completion, signing identity, APK artifact and checksum before delivery.
+- Device tests required: run same search query on main and second accounts; switch account while retaining same query and ensure search reruns; check joined and public channels, usernames and t.me links; test Join/Open actions.
+- After Global Search is device-confirmed, ask/await user's priority to address account selection persistence, Recents resume/app lock, TDLib retry and chat loading. These were deliberately not changed in this task.
