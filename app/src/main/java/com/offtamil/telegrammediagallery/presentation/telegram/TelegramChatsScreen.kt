@@ -42,6 +42,9 @@ import com.offtamil.telegrammediagallery.domain.model.TelegramChat
 @Composable
 fun TelegramChatsScreen(
     chats: List<TelegramChat>,
+    publicSearchResults: List<TelegramChat>,
+    onSearchPublicChats: (String) -> Unit,
+    onJoinPublicChat: (TelegramChat) -> Unit,
     onLoadMore: () -> Unit,
     onChatClick: (TelegramChat) -> Unit,
     onRefresh: () -> Unit,
@@ -56,8 +59,15 @@ fun TelegramChatsScreen(
     // Hoisted by MainActivity to retain position while a chat is open.
     val pinned = remember(chats) { chats.filter { it.isPinned }.take(10) }
     val ordinary = remember(chats, pinned) { chats.filterNot { chat -> pinned.any { it.id == chat.id } } }
-    val filteredPinned = remember(pinned, query) { pinned.filter { it.title.contains(query, true) } }
-    val filteredOrdinary = remember(ordinary, query) { ordinary.filter { it.title.contains(query, true) } }
+    val normalizedQuery = query.trim()
+    val filteredPinned = remember(pinned, normalizedQuery) { pinned.filter { it.title.contains(normalizedQuery, ignoreCase = true) } }
+    val filteredOrdinary = remember(ordinary, normalizedQuery) { ordinary.filter { it.title.contains(normalizedQuery, ignoreCase = true) } }
+
+    LaunchedEffect(normalizedQuery) {
+        kotlinx.coroutines.delay(450)
+        if (normalizedQuery.length >= 2) onSearchPublicChats(normalizedQuery)
+        else onSearchPublicChats("")
+    }
 
     LaunchedEffect(listState, chats.size, query) {
         var requestedForCount = -1
@@ -104,6 +114,29 @@ fun TelegramChatsScreen(
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 placeholder = { Text("Search chats and channels") },
             )
+        }
+        if (normalizedQuery.length >= 2 && publicSearchResults.isNotEmpty()) {
+            item {
+                Text("Public Telegram results", Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            }
+            items(publicSearchResults, key = { "public-${it.id}" }) { result ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(result.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(result.kind + if (result.isMember) " • Joined" else " • Public", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                    }
+                    if (result.isMember) {
+                        TextButton(onClick = { onChatClick(result) }) { Text("Open") }
+                    } else {
+                        Button(onClick = { onJoinPublicChat(result) }) { Text("Join") }
+                    }
+                }
+            }
         }
         if (filteredPinned.isNotEmpty()) {
             item {
