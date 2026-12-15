@@ -78,3 +78,9 @@ The user wants a Telegram-connected media manager/player with a file-manager-lik
 - Artifact archive URL: https://api.github.com/repos/offtamil3-max/Telegram-Media-Gallery/actions/artifacts/16832727636/zip
 - Artifact digest: `sha256:54f214cfcaf8712f52034fd9b9c454dcfbd6028dbb3e2847bdea945f8ff8e6d9`.
 - Build #217 is CI-VERIFIED. Physical-device tests of public channel search/join and other new behavior are NOT TESTED unless user separately confirms.
+
+
+## 2026-12-15 — In-app updater user confirmation and UI-only scope rule
+- User reports that downloading and installing an update through the app's own in-app update flow now works successfully. This is USER-REPORTED / user-tested; CI does not independently verify the phone's end-to-end installer flow. Preserve this working feature during future changes.
+- New mandatory rule for all agents/tools/skills/connectors: when the user requests design/UI changes, modify only the exact requested UI elements. Do not touch unrelated screens, business logic, Telegram/TDLib, authentication, sessions, storage, media handling, APIs, dependencies, permissions, signing/build configuration or navigation behavior. If a UI request requires non-UI changes, stop and ask permission.
+- Root `AGENTS.md` and `agent-memory/OPERATING_RULES.md` updated to enforce this boundary.
