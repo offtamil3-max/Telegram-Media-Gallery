@@ -35,3 +35,16 @@
 - After every attempt, append to UPDATE_LEDGER even if it failed or was abandoned. Record the exact cause and evidence; do not omit unsuccessful runs.
 - Update NEXT_STEPS and root CLONE_UPDATE_LOG when status changes.
 - Do not fabricate historical details. Mark uncertain items as unknown/pending and verify source/history where possible.
+
+
+## Strict UI-only change boundary
+- Any request to alter design, layout, styling, screen arrangement, labels, colors, typography, or UI/UX is UI-only unless the user explicitly says otherwise.
+- This remains true when using skills, connectors, external tools, code generators, or another agent.
+- Change only the precise UI elements/screens the user named or clearly pointed to. Do not redesign adjacent areas or add "helpful" extras.
+- Do not touch non-UI logic, Telegram/TDLib, auth, sessions, database/storage, media behavior, APIs, permissions, dependencies, build/signing config, package ID, or navigation semantics for a UI-only task.
+- Preserve all existing behavior. Do not hide/remove/disable functionality unless specifically requested.
+- If a UI change requires non-UI modifications, stop and ask permission before proceeding.
+- Inspect the diff for unrelated changes before commit and record the exact UI scope in the ledger.
+
+## In-app update confirmation
+- User reports the app's own in-app updater now downloads and applies updates successfully. Status: USER-REPORTED / user-tested, not independently reproduced by CI. Preserve this working flow; do not replace it or regress it during unrelated work.
