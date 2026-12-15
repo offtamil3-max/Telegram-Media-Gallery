@@ -180,3 +180,11 @@
 - Fix: add selected account ID to search effect key; query reruns for each selected account. Search now combines TDLib SearchChats (known chats for current account) with SearchPublicChats and SearchPublicChat (public directory). Results label is Global Search Results.
 - Source commits: a1adc6a678e48b24d691b7af17df7ceed3a826d4, ec435af8bbd3b8759fc681bcd12c0035e6d0ac35, 1f911e49735d099c9336b8569f31d5a84270729d, version bump 18e948ffb3b44131d82057de635baa6652b7d7a4.
 - Target v1.10.0 / code 36. Build #299 run https://github.com/offtamil3-max/Telegram-Media-Gallery/actions/runs/49467473935; status in progress at time of entry. Device validation not yet done.
+
+
+## 2026-12-15 — Recents resume / TDLib lock / biometric retry fix
+- User screenshot shows TDLib error 400: `td.binlog` already in use by current program after returning from Recents. Source analysis identified that AppPasswordGate removes TelegramMediaGalleryApp from composition on relock, discarding the local gateway map while the native TDLib client remains alive. Reopening creates another client for the same account database.
+- Added process-wide account-keyed `TelegramGatewayRegistry` to reuse each account's NativeTdLibGateway across lock/unlock composition changes. No TDLib database path or Telegram session data is deleted or renamed.
+- Persisted selected account ID in existing `telegram_accounts` preferences; restore the saved account only if it remains in the verified account list, avoiding automatic reset to the first account.
+- Biometric unlock: relaunch biometric prompt on Activity ON_START after relock; `onAuthenticationFailed` now leaves the biometric prompt active for another attempt instead of forcing PIN fallback. Explicit cancellation/error continues to permit PIN/password fallback.
+- Version 1.10.1 / versionCode 37. Build and physical-device validation pending. Global Search unchanged. Stable untouched.
