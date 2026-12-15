@@ -10,15 +10,23 @@ internal object AppPasswordStore {
     private const val SALT = "password_salt"
     private const val HASH = "password_hash"
     private const val ITERATIONS = 120000
+    private const val TYPE = "credential_type"
+    const val BIOMETRIC_ENABLED = "biometric_unlock_enabled"
+    const val TYPE_PASSWORD = "password"
+    const val TYPE_PIN = "pin"
+    const val TYPE_PATTERN = "pattern"
+
+    fun credentialType(prefs: SharedPreferences): String = prefs.getString(TYPE, TYPE_PASSWORD) ?: TYPE_PASSWORD
 
     fun isConfigured(prefs: SharedPreferences): Boolean =
         !prefs.getString(SALT, null).isNullOrBlank() &&
             !prefs.getString(HASH, null).isNullOrBlank()
 
-    fun set(prefs: SharedPreferences, password: String) {
+    fun set(prefs: SharedPreferences, password: String, type: String = TYPE_PASSWORD) {
         val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
         prefs.edit().putString(SALT, salt.toHex())
-            .putString(HASH, derive(password, salt).toHex()).apply()
+            .putString(HASH, derive(password, salt).toHex())
+            .putString(TYPE, type).apply()
     }
 
     fun verify(prefs: SharedPreferences, password: String): Boolean {
