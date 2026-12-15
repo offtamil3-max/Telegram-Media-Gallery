@@ -92,6 +92,7 @@ class MainActivity : ComponentActivity() {
  val folders=remember(activeId){TelegramFolderStore(context,activeId)}
  val tdState by gateway.authorizationState.collectAsState()
  val chats by gateway.chats.collectAsState()
+ val publicSearchResults by gateway.publicSearchResults.collectAsState()
  val messages by gateway.chatMessages.collectAsState()
  val downloadedFiles by gateway.downloadedFiles.collectAsState()
  val scope= rememberCoroutineScope()
@@ -193,6 +194,9 @@ class MainActivity : ComponentActivity() {
     onAddToFolder={media->pending=media;folderDialog=true},
     gateway=gateway,gridState=chatMediaGridState,listState=chatFilesListState,modifier=Modifier.padding(padding))
    auth==TelegramAuthState.Ready -> TelegramChatsScreen(chats,
+    publicSearchResults,
+    {query -> gateway.searchPublicChats(query)},
+    {item -> gateway.joinPublicChat(item.id) { joined -> scope.launch { gateway.openChat(joined.id); chat = joined } }},
     {scope.launch{gateway.loadMoreChats()}},
     {c->scope.launch{gateway.openChat(c.id);chat=c}},
     {scope.launch{gateway.refreshChats()}},
