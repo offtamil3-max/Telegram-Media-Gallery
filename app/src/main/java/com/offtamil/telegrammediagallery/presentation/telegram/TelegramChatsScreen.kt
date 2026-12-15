@@ -50,6 +50,7 @@ fun TelegramChatsScreen(
     onRefresh: () -> Unit,
     onPinChat: (TelegramChat, Boolean) -> Unit,
     downloadedFiles: Map<Int, String>,
+    searchScopeKey: String,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
 ) {
@@ -63,7 +64,9 @@ fun TelegramChatsScreen(
     val filteredPinned = remember(pinned, normalizedQuery) { pinned.filter { it.title.contains(normalizedQuery, ignoreCase = true) } }
     val filteredOrdinary = remember(ordinary, normalizedQuery) { ordinary.filter { it.title.contains(normalizedQuery, ignoreCase = true) } }
 
-    LaunchedEffect(normalizedQuery) {
+    // Search must run again when the selected Telegram account changes,
+    // even when the text in the search box remains exactly the same.
+    LaunchedEffect(searchScopeKey, normalizedQuery) {
         kotlinx.coroutines.delay(450)
         if (normalizedQuery.length >= 2) onSearchPublicChats(normalizedQuery)
         else onSearchPublicChats("")
@@ -117,7 +120,7 @@ fun TelegramChatsScreen(
         }
         if (normalizedQuery.length >= 2 && publicSearchResults.isNotEmpty()) {
             item {
-                Text("Public Telegram results", Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text("Global Search Results", Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             }
             items(publicSearchResults, key = { "public-${it.id}" }) { result ->
                 Row(
