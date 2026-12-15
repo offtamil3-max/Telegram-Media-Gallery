@@ -92,3 +92,12 @@ Append-only operational history. Newest entries go at the bottom. Never delete f
 - Scope: account-add navigation/state only. No changes to Telegram authentication implementation, TDLib methods, or existing account-switch logic.
 - CI: PENDING. Device validation: NOT TESTED.
 - Next: build on Clone; verify tap Add -> phone input screen immediately, submit phone -> OTP screen, successful OTP -> account becomes listed/active and chats open. Verify cancel/error does not add a phantom account.
+
+
+## 2026-12-15 — Build #243 success and mandatory build-link response rule
+- Source commit: `b19c13b4c217c45bf4e6f2db47cc859a5b158b4b`; Clone branch `clone/stable-1.8.3`; version 1.9.4 / versionCode 30.
+- GitHub Actions Build #243 run ID `49448207805`; URL: https://github.com/offtamil3-max/Telegram-Media-Gallery/actions/runs/49448207805
+- Job `debug-apk`, job ID `152214778681`, conclusion SUCCESS. TDLib runtime verification, permanent signing key restore/verification, APK build, APK/checksum verification, artifact upload and Clone release publication all completed successfully.
+- Artifact: `telegram-media-gallery-debug`, ID `16837665241`, size 31,329,733 bytes, expires 2027-03-15; digest `sha256:54f7bb9b4c72013576646dcf74b206530117095105331020f4590dfc3b4d1e3f`. Artifact ZIP: https://api.github.com/repos/offtamil3-max/Telegram-Media-Gallery/actions/artifacts/16837665241/zip
+- Included change: new-account flow stages the account ID, opens phone-number login immediately, and only persists the new account after Telegram authorization reaches Ready. Existing account records/session paths remain intact.
+- New user communication rule: every APK/build update response must include version + versionCode, included change summary, GitHub Actions run link, and artifact link if available; run link is required even for pending/failed builds so user can inspect status.
