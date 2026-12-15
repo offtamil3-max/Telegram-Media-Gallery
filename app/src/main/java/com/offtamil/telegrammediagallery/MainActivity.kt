@@ -221,10 +221,10 @@ private fun showBiometricPrompt(context: Context, title: String, onSuccess: () -
      tab=0
      chat=null
     },
-    onConnect={tab=0;chat=null},onSetPassword={showSetPassword=true},onBiometricToggle={enabled ->
+    onConnect={tab=0;chat=null},onSetPassword={showSetPassword=true},onBiometricToggle={enabled,complete ->
      val prefs=context.getSharedPreferences("app_security",Context.MODE_PRIVATE)
-     if(!enabled) prefs.edit().putBoolean(AppPasswordStore.BIOMETRIC_ENABLED,false).apply()
-     else showBiometricPrompt(context,"Enable biometric app unlock",{prefs.edit().putBoolean(AppPasswordStore.BIOMETRIC_ENABLED,true).apply()},{message->Toast.makeText(context,message,Toast.LENGTH_LONG).show()})
+     if(!enabled) { prefs.edit().putBoolean(AppPasswordStore.BIOMETRIC_ENABLED,false).apply(); complete(false) }
+     else showBiometricPrompt(context,"Enable biometric app unlock",{prefs.edit().putBoolean(AppPasswordStore.BIOMETRIC_ENABLED,true).apply();complete(true)},{message->complete(false);Toast.makeText(context,message,Toast.LENGTH_LONG).show()})
     },
     modifier=Modifier.padding(padding))
    tab==1 -> key(activeId,revision) { TelegramFoldersScreen(store=folders,gateway=gateway,modifier=Modifier.padding(padding),onCreateFolder={folderDialog=true},onShare={media->scope.launch{shareSavedMedia(context,gateway,media,true)}},onOpenFile={media->scope.launch{shareSavedMedia(context,gateway,media,false)}}) }
@@ -290,7 +290,7 @@ private fun showBiometricPrompt(context: Context, title: String, onSuccess: () -
 }
 
 @Composable private fun AccountSettingsScreen(
- accounts:List<TelegramAccountEntry>,activeId:String,onSelect:(String)->Unit,onAdd:()->Unit,onConnect:()->Unit,onSetPassword:()->Unit,onBiometricToggle:(Boolean)->Unit,modifier:Modifier=Modifier
+ accounts:List<TelegramAccountEntry>,activeId:String,onSelect:(String)->Unit,onAdd:()->Unit,onConnect:()->Unit,onSetPassword:()->Unit,onBiometricToggle:(Boolean,(Boolean)->Unit)->Unit,modifier:Modifier=Modifier
 ){
  Column(modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
   Text("Settings",style=MaterialTheme.typography.headlineMedium)
@@ -302,7 +302,7 @@ private fun showBiometricPrompt(context: Context, title: String, onSuccess: () -
   val biometricAvailable=BiometricManager.from(LocalContext.current).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK)==BiometricManager.BIOMETRIC_SUCCESS
   Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
    Column(Modifier.weight(1f)){Text("Fingerprint / Face unlock",style=MaterialTheme.typography.titleSmall);Text(if(biometricAvailable)"Use your phone biometrics to unlock the app." else "Enroll a supported fingerprint or face lock in Android Settings.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
-   Switch(checked=biometricEnabled,onCheckedChange={enabled -> onBiometricToggle(enabled); if(!enabled) biometricEnabled=false else biometricEnabled=true},enabled=AppPasswordStore.isConfigured(securityPrefs)&&biometricAvailable)
+   Switch(checked=biometricEnabled,onCheckedChange={enabled -> onBiometricToggle(enabled){biometricEnabled=it}},enabled=AppPasswordStore.isConfigured(securityPrefs)&&biometricAvailable)
   }
   UpdateCheckerCard()
   Text("Account switch",style=MaterialTheme.typography.titleMedium)
