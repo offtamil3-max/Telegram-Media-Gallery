@@ -98,3 +98,15 @@ Update this file after every task/build attempt.
 - Streaming accepts TDLib cached ranges that cover requested byte intervals; uses priority 1, 120s HTTP read timeout and player retry UI.
 - CI pending; verify signing identity and artifact before release. Device test remains required.
 - Regression tests: biometric on fresh launch and Recents return; fallback PIN/password; switch both accounts; search case variants and bare usernames on each account; play/seek long video; check photos/docs/folders/favourites/update flow unaffected.
+
+
+## Latest user-reported regression set — v1.9.9 / code 35
+- User installed v1.9.8 / code 34 (Build #288) and reported second-account TDLib 400 Unexpected setTdlibParameters on first switch, then success after app restart; 4K 2160x3840 60fps H.264 decoder NO_EXCEEDS_CAPABILITIES; video thumbnails missing; refresh spinner appears stuck and refresh loses older video results.
+- Clone commits for attempted fixes: bb342ebd5bf9aebad8fa9c739f3b0f379879daa7, 16b60927a68f8f5b2cc1784b2127c44f1b80d2a7, 8eab9462b2eaa1ea02091602e7b483488caa4a8a, version bump a1469ad00d03a642e35e42de3f0ea467823e2cf2.
+- Target version 1.9.9 / code 35. Run CI; fix compile issues before sharing APK.
+- Check account switching initialization guard and stale callback handling; verify no TDLib auth/session paths changed.
+- Check Media3 software decoder selector API/build compatibility and device codec fallback; 4K software decode may still exceed device performance. Do not promise guaranteed 4K decode without device testing.
+- Verify refresh waits for history callback, keeps previously loaded media, fetches latest 100, returns scroll to top, and ends indicator; verify history timeout displays retryable error.
+- Verify thumbnail IDs and ensureThumbnail requests actually produce thumbnailPath on device; if Telegram has no thumbnail metadata for some videos, inspect TDLib Video metadata before adding fallback.
+- Device test all defects after CI: second-account switch without restarting app; 4K H.264 video; thumbnail grid; pull refresh while Video filter selected, confirm older items remain and spinner stops.
+- No Stable edits; preserve signing identity, package ID and user data.
